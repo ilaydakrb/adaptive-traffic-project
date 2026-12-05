@@ -13,3 +13,6 @@ sumo/output/
 /data/output/
 /spark-warehouse/
 /metastore_db/
+configs/sumo/stats.xml
+configs/sumo/edgeData.xml
+configs/sumo/tripinfos.xml
