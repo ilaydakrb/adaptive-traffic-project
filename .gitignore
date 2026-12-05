@@ -7,3 +7,9 @@ venv/
 !.env.example
 *.log
 sumo/output/
+/data/osm/*.osm
+/data/osm/*.osm.xml
+/data/generated/
+/data/output/
+/spark-warehouse/
+/metastore_db/

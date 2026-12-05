@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: Traffic ClickHouse
+    type: grafana-clickhouse-datasource
+    access: proxy
+    isDefault: true
+    jsonData:
+      host: clickhouse
+      port: 9000
+      protocol: native
+      secure: false
+      username: default
+      defaultDatabase: traffic
+    secureJsonData:
+      password: $CLICKHOUSE_PASSWORD
