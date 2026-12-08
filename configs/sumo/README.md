@@ -20,3 +20,12 @@ Ağ, araç rotaları, trafik ışıkları ve senaryolar burada tutulur. Projenin
 - Mevcut 203 araçlık OSM Wizard akışı korunmuştur; ek araçlar aynı başlangıç/hedef dağılımından türetilip saate dengeli yayılmıştır.
 - SUMO 1.28.0 doğrulaması: 600 araç ağa girdi; 3600. saniyede 13 araç hâlâ simülasyondaydı. Bir araç yanlış şerit nedeniyle teleport edildi; bu uyarı rota uygunluğu değerlendirmesinde izlenecek.
 - Bu, gerçek trafik sayımı değil, görsel olarak onaylanan sentetik normal trafik başlangıç senaryosudur.
+
+
+## Yoğun trafik denemesi (ön inceleme)
+
+- Yapılandırma: `heavy_900.sumocfg`; talep: `heavy_900.trips.xml`.
+- Normal senaryo ile aynı ağ, SUMO varsayılan actuated ışıkları, araç türü ve 3600 saniyelik süre kullanılır.
+- Toplam 900 araçtır: normal senaryodaki 600 araç + 300 ek araç. Ek araçlar 1200–2400 saniye aralığında üç adet iki şeritli ana giriş kolundan dengeli eklenmiştir.
+- SUMO 1.28.0 kontrolünde 900 araç ağa girmiştir. Bir sert fren ve bir yanlış şerit kaynaklı teleport uyarısı oluşmuştur; bu senaryo henüz nihai yoğun senaryo olarak onaylanmamıştır.
+- Talep sentetiktir; performans ölçümleri alındıktan ve görsel olarak incelendikten sonra araç sayısı/dağılımı ayarlanabilir.

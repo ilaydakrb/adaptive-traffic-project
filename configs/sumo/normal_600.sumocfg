@@ -1,40 +1,29 @@
-<?xml version="1.0" encoding="UTF-8"?>
-
-<!-- generated on 2026-12-05T18:52:42.408180+03:00 by Eclipse SUMO sumo 1.28.0
--->
-
+<?xml version='1.0' encoding='UTF-8'?>
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
-
     <input>
-        <net-file value="osm.net.xml.gz"/>
-        <route-files value="normal_600.trips.xml"/>
-        <additional-files value="osm.poly.xml.gz,output.add.xml"/>
+        <net-file value="osm.net.xml.gz" />
+        <route-files value="normal_600.trips.xml" />
+        <additional-files value="osm.poly.xml.gz,output.add.xml" />
     </input>
-
     <output>
-        <tripinfo-output value="normal_600.tripinfos.xml"/>
-        <statistic-output value="normal_600.stats.xml"/>
+        <tripinfo-output value="normal_600.tripinfos.xml" />
+        <statistic-output value="normal_600.stats.xml" />
     </output>
-
     <processing>
-        <ignore-route-errors value="true"/>
-        <tls.actuated.jam-threshold value="30"/>
+        <ignore-route-errors value="true" />
+        <tls.actuated.jam-threshold value="30" />
     </processing>
-
     <routing>
-        <device.rerouting.adaptation-steps value="18"/>
-        <device.rerouting.adaptation-interval value="10"/>
+        <device.rerouting.adaptation-steps value="18" />
+        <device.rerouting.adaptation-interval value="10" />
     </routing>
-
     <report>
-        <verbose value="true"/>
-        <duration-log.statistics value="true"/>
-        <no-step-log value="true"/>
+        <verbose value="true" />
+        <duration-log.statistics value="true" />
+        <no-step-log value="true" />
     </report>
-
     <gui_only>
-        <gui-settings-file value="osm.view.xml"/>
+        <gui-settings-file value="osm.view.xml" />
     </gui_only>
-
+    <time-to-teleport value="-1" />
 </sumoConfiguration>
-
