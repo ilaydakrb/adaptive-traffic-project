@@ -11,3 +11,12 @@ Ağ, araç rotaları, trafik ışıkları ve senaryolar burada tutulur. Projenin
 - Kaynak alan sınırları (lon/lat): 29.1724219, 41.0064668, 29.1801703, 41.0080165.
 
 - Çalıştırma kontrolü: SUMO 1.28.0 ile 3600 saniyelik simülasyon tamamlandı; 203 araç ağa girdi, bitiş anında 3 araç hâlâ yoldaydı. Bu, zaman sınırında simülasyonun beklenen davranışıdır.
+
+
+## Normal trafik senaryosu
+
+- Senaryo yapılandırması: `normal_600.sumocfg`.
+- Araç talebi: `normal_600.trips.xml`; 600 sentetik araç 3600 saniyeye dağıtılmıştır.
+- Mevcut 203 araçlık OSM Wizard akışı korunmuştur; ek araçlar aynı başlangıç/hedef dağılımından türetilip saate dengeli yayılmıştır.
+- SUMO 1.28.0 doğrulaması: 600 araç ağa girdi; 3600. saniyede 13 araç hâlâ simülasyondaydı. Bir araç yanlış şerit nedeniyle teleport edildi; bu uyarı rota uygunluğu değerlendirmesinde izlenecek.
+- Bu, gerçek trafik sayımı değil, görsel olarak onaylanan sentetik normal trafik başlangıç senaryosudur.
