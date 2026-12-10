@@ -6,8 +6,8 @@
         <additional-files value="osm.poly.xml.gz,output.add.xml" />
     </input>
     <output>
-        <tripinfo-output value="normal_600.tripinfos.xml" />
-        <statistic-output value="normal_600.stats.xml" />
+        <tripinfo-output value="../../data/output/normal_600.tripinfos.xml" />
+        <statistic-output value="../../data/output/normal_600.stats.xml" />
     </output>
     <processing>
         <ignore-route-errors value="true" />
