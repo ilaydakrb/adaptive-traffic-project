@@ -9,6 +9,7 @@
         <tripinfo-output value="../../data/output/normal_600.tripinfos.xml" />
         <statistic-output value="../../data/output/normal_600.stats.xml" />
     </output>
+    <end value="3600" />
     <processing>
         <ignore-route-errors value="true" />
         <tls.actuated.jam-threshold value="30" />

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<additional>
+    <rerouter id="bozulma_1000_lane_closure" edges="1037344617#2">
+        <interval begin="600" end="3600">
+            <closingLaneReroute id="1037344617#2_1" />
+            <closingLaneReroute id="1037344617#2_2" />
+        </interval>
+    </rerouter>
+    <laneData id="bozulma_1000_lane_measurements" file="../../data/output/bozulma_1000_lanes.xml" period="300" begin="0" end="3600" />
+</additional>
