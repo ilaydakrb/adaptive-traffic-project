@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<additional>
+    <tlLogic id="cluster_10011665509_14403966477_14403966478_1535250620_#2more" type="static" programID="fixed" offset="0">
+        <phase duration="24" state="rrrGGggrrrGGGg" />
+        <phase duration="6" state="rrryyyyrrryyyy" />
+        <phase duration="24" state="rrrrrrrGGGrrrr" />
+        <phase duration="6" state="rrrrrrryyyrrrr" />
+        <phase duration="24" state="GGGrrrrrrrrrrr" />
+        <phase duration="6" state="yyyrrrrrrrrrrr" />
+    </tlLogic>
+    <tlLogic id="cluster_14403966472_14403966474_351098669_6386008775" type="static" programID="fixed" offset="0">
+        <phase duration="39" state="GGrrGGg" />
+        <phase duration="6" state="yyrryyy" />
+        <phase duration="39" state="rrGGrrr" />
+        <phase duration="6" state="rryyrrr" />
+    </tlLogic>
+    <tlLogic id="cluster_14403966480_14403966482_14403966483_14403966484_#2more" type="static" programID="fixed" offset="0">
+        <phase duration="39" state="GGgGGGrrgGrr" />
+        <phase duration="6" state="yyyyyyrrgGrr" />
+        <phase duration="39" state="rrrrrrGGgGgg" />
+        <phase duration="6" state="rrrrrryygGyy" />
+    </tlLogic>
+</additional>
