@@ -1,4 +1,4 @@
-"""Collect lane-level measurements from the normal fixed-time scenario."""
+"""Collect lane-level measurements from fixed-time SUMO scenarios."""
 
 import argparse
 import gzip
@@ -14,7 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIG = ROOT / "configs" / "sumo" / "normal_600_fixed.sumocfg"
+CONFIG_DIR = ROOT / "configs" / "sumo"
+SCENARIOS = ("normal_600", "yogun_1000", "bozulma_1000")
 MAPPING = Path(__file__).with_name("approaches.json")
 WINDOW_S = 10
 HALTING_SPEED_M_S = 0.1  # SUMO's halting-vehicle definition.
@@ -40,7 +41,7 @@ def load_traci():
     return traci, Path(traci.__file__).resolve().parents[2] / "bin"
 
 
-def load_mapping(network_path):
+def load_mapping(network_path, scenario):
     with gzip.open(network_path, "rb") as stream:
         network = ET.parse(stream)
     lanes = {
@@ -85,11 +86,17 @@ def load_mapping(network_path):
                 raise ValueError(f"Incorrect edge mapping: {lane_id}")
             indices = sorted({int(link.get("linkIndex")) for link in links})
             lane_rows[lane_id] = (approach, indices)
-            section = [*approach.get("upstream_lanes", {}).get(lane_id, []), lane_id]
-            if any(next_lane not in successors[lane] for lane, next_lane in zip(section, section[1:])):
-                raise ValueError(f"Disconnected measurement section: {section}")
-            sections[lane_id] = (section, round(sum(internal_lengths[lane] for lane in section), 2))
-            for segment in section:
+            upstream_paths = [approach.get("upstream_lanes", {}).get(lane_id, [])]
+            if scenario == "bozulma_1000":
+                upstream_paths = approach.get("disruption_upstream_paths", {}).get(lane_id, upstream_paths)
+            paths = [[*upstream, lane_id] for upstream in upstream_paths]
+            for path in paths:
+                if any(next_lane not in successors[lane] for lane, next_lane in zip(path, path[1:])):
+                    raise ValueError(f"Disconnected measurement section: {path}")
+            section_lanes = list(dict.fromkeys(segment for path in paths for segment in path))
+            path_lengths = [round(sum(internal_lengths[segment] for segment in path), 2) for path in paths]
+            sections[lane_id] = (section_lanes, path_lengths)
+            for segment in section_lanes:
                 section_membership[segment].append(lane_id)
             for via in {link.get("via") for link in links}:
                 if not via or not via.startswith(":") or internal_lengths.get(via, 0) <= 0:
@@ -132,7 +139,7 @@ def make_probes(scratch, detector_lanes):
     return path, detectors
 
 
-def measure(traci, stream, lane_rows, detectors, sections, section_membership, duration, run_id):
+def measure(traci, stream, lane_rows, detectors, sections, section_membership, duration, run_id, scenario):
     previous_speeds = {}
     passages = Counter()
     stops = Counter()
@@ -184,7 +191,7 @@ def measure(traci, stream, lane_rows, detectors, sections, section_membership, d
         for lane_id, (approach, indices) in lane_rows.items():
             count = traci.lane.getLastStepVehicleNumber(lane_id)
             vehicle_count = len(observed_vehicles[lane_id])
-            section_lanes, section_length = sections[lane_id]
+            section_lanes, path_lengths = sections[lane_id]
             phase, state = signal[approach["tls_id"]]
             record = {
                 "timestamp_utc": timestamp,
@@ -192,7 +199,7 @@ def measure(traci, stream, lane_rows, detectors, sections, section_membership, d
                 "window_start_s": second - WINDOW_S,
                 "window_end_s": second,
                 "run_id": run_id,
-                "scenario": "normal_600",
+                "scenario": scenario,
                 "strategy": "fixed",
                 "junction_id": approach["junction_id"],
                 "approach_id": approach["approach_id"],
@@ -200,7 +207,7 @@ def measure(traci, stream, lane_rows, detectors, sections, section_membership, d
                 "lane_id": lane_id,
                 "passed_vehicle_count": passages[lane_id],
                 "queue_section_lane_ids": section_lanes,
-                "queue_section_length_m": section_length,
+                "queue_section_length_m": path_lengths[0] if len(set(path_lengths)) == 1 else None,
                 "window_observed_vehicle_count": vehicle_count,
                 "window_halted_vehicle_seconds": halted_seconds[lane_id],
                 "queue_length_vehicles": queue[lane_id],
@@ -212,6 +219,8 @@ def measure(traci, stream, lane_rows, detectors, sections, section_membership, d
                 "active_phase_id": phase,
                 "signal_state": "".join(state[index] for index in indices),
             }
+            if len(path_lengths) > 1:
+                record["queue_section_path_lengths_m"] = path_lengths
             stream.write(json.dumps(record, allow_nan=False) + "\n")
         stream.flush()
         passages.clear()
@@ -222,6 +231,7 @@ def measure(traci, stream, lane_rows, detectors, sections, section_membership, d
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scenario", choices=SCENARIOS, default="normal_600")
     parser.add_argument("--duration", type=int, default=180, help="Simulation seconds (multiple of ten)")
     parser.add_argument("--gui", action="store_true", help="Open and start SUMO-GUI")
     args = parser.parse_args()
@@ -234,23 +244,33 @@ def main():
     if not binary:
         raise SystemExit(f"{executable} bulunamadı. SUMO bin klasörünü PATH'e ekle.")
 
-    settings = ET.parse(CONFIG)
+    config = CONFIG_DIR / f"{args.scenario}_fixed.sumocfg"
+    settings = ET.parse(config)
     input_options = settings.find("input")
-    net_file = CONFIG.parent / input_options.find("net-file").get("value")
-    lane_rows, detector_lanes, sections, section_membership = load_mapping(net_file)
+    net_file = CONFIG_DIR / input_options.find("net-file").get("value")
+    lane_rows, detector_lanes, sections, section_membership = load_mapping(net_file, args.scenario)
     input_additions = input_options.find("additional-files").get("value").split(",")
     # The wizard's output.add.xml is an edgeData export, unrelated to vehicle behavior.
-    additions = [CONFIG.parent / name for name in input_additions if name != "output.add.xml"]
+    additions = [CONFIG_DIR / name for name in input_additions if name != "output.add.xml"]
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    run_id = f"normal_fixed_{stamp}_{uuid.uuid4().hex[:8]}"
+    run_prefix = args.scenario.split("_", 1)[0]
+    run_id = f"{run_prefix}_fixed_{stamp}_{uuid.uuid4().hex[:8]}"
     output = ROOT / "data" / "output" / f"{run_id}.jsonl"
     output.parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="sumo-measurement-", dir=output.parent) as tmp:
         scratch = Path(tmp)
+        if args.scenario == "bozulma_1000":
+            disruption_path = CONFIG_DIR / "bozulma_1000.add.xml"
+            disruption = ET.parse(disruption_path)
+            for output_detector in disruption.findall("laneData"):
+                output_detector.set("file", str(scratch / Path(output_detector.get("file")).name))
+            scratch_disruption = scratch / disruption_path.name
+            disruption.write(scratch_disruption, encoding="utf-8", xml_declaration=True)
+            additions = [scratch_disruption if path == disruption_path else path for path in additions]
         probe, detectors = make_probes(scratch, detector_lanes)
         command = [
-            binary, "-c", str(CONFIG), "--end", str(args.duration), "--seed", "42",
+            binary, "-c", str(config), "--end", str(args.duration), "--seed", "42",
             "--additional-files", ",".join(map(str, [*additions, probe])),
             "--tripinfo-output", str(scratch / "trips.xml"),
             "--statistic-output", str(scratch / "stats.xml"),
@@ -263,7 +283,7 @@ def main():
         try:
             with partial.open("w", encoding="utf-8") as stream:
                 measure(traci, stream, lane_rows, detectors, sections, section_membership,
-                        args.duration, run_id)
+                        args.duration, run_id, args.scenario)
         finally:
             traci.close()
         partial.rename(output)
