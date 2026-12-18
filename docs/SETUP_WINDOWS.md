@@ -13,7 +13,7 @@ Kafka, Spark, ClickHouse ve Grafana Windows'a ayrı uygulamalar olarak kurulmaz.
 | Servis | İmaj |
 |---|---|
 | Kafka | apache/kafka:4.4.0 |
-| Spark | apache/spark:4.3.0-python3 |
+| Spark | apache/spark:4.3.0-python3 (+ Kafka bağlayıcısı, `docker/spark/Dockerfile`; yerel etiket `adaptive-traffic/spark:4.3.0-kafka`) |
 | ClickHouse | clickhouse:26.10.11.12-jammy |
 | Grafana | grafana/grafana:12.4.16 |
 

@@ -30,7 +30,69 @@ CREATE TABLE IF NOT EXISTS traffic.measurements
     window_halted_vehicle_seconds Float64,
     occupancy_pct Float64,
     stop_count UInt32,
-    signal_state String
+    signal_state String,
+    -- UTC wall clock when the Kafka producer sent the record (src/streaming/kafka_producer.py);
+    -- empty for records loaded from JSONL. Used for end-to-end latency.
+    produced_at Nullable(DateTime64(3, 'UTC'))
 )
 ENGINE = MergeTree
 ORDER BY (dataset, strategy, run_id, simulation_step, intersection_id, lane_id);
+
+-- Plan changes of the threshold decision job (src/decision/threshold_decision_job.py), the
+-- same JSON it writes to the Kafka topic traffic.decisions. One row per change, plus the
+-- initial plan of each intersection in each run (reason 'baslangic...', previous_level '').
+CREATE TABLE IF NOT EXISTS traffic.decisions
+(
+    decided_at DateTime64(3, 'UTC'),
+    controller LowCardinality(String),
+    run_id String,
+    dataset LowCardinality(String),
+    scenario LowCardinality(String),
+    source_strategy LowCardinality(String),
+    simulation_step UInt32,
+    window_start_s UInt32,
+    window_end_s UInt32,
+    intersection_id String,
+    intersection_label LowCardinality(String),
+    tls_id String,
+    previous_level LowCardinality(String),
+    level LowCardinality(String),
+    plan_id LowCardinality(String),
+    green_phase_indices Array(UInt8),
+    green_s Array(UInt16),
+    phase_durations_s Array(UInt16),
+    cycle_s UInt16,
+    reason String,
+    indicator Float64,
+    indicator_raw Float64,
+    threshold Nullable(Float64),
+    consecutive_windows UInt16,
+    required_windows UInt16,
+    smoothing_windows UInt16,
+    phase_halted Map(String, Float64),
+    queue_length_sum Float64,
+    vehicle_count_sum UInt32,
+    measurement_produced_at Nullable(DateTime64(3, 'UTC')),
+    latency_ms Nullable(Float64)
+)
+ENGINE = MergeTree
+ORDER BY (run_id, intersection_label, simulation_step);
+
+-- One row per intersection and 10 s window: indicator, current level and pending change.
+CREATE TABLE IF NOT EXISTS traffic.decision_state
+(
+    evaluated_at DateTime64(3, 'UTC'),
+    run_id String,
+    scenario LowCardinality(String),
+    simulation_step UInt32,
+    intersection_id String,
+    intersection_label LowCardinality(String),
+    indicator_raw Float64,
+    indicator Float64,
+    level LowCardinality(String),
+    candidate_level LowCardinality(String),
+    consecutive_windows UInt16,
+    plan_id LowCardinality(String)
+)
+ENGINE = MergeTree
+ORDER BY (run_id, intersection_label, simulation_step);

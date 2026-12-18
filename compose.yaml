@@ -29,16 +29,25 @@ services:
       retries: 12
 
   spark:
-    image: apache/spark:4.3.0-python3
+    # apache/spark:4.3.0-python3 + Kafka connector jars (docker/spark/Dockerfile).
+    build: ./docker/spark
+    image: adaptive-traffic/spark:4.3.0-kafka
     command: ["bash", "-lc", "sleep infinity"]
     depends_on:
       kafka:
         condition: service_healthy
+      clickhouse:
+        condition: service_healthy
     environment:
       SPARK_LOCAL_IP: 0.0.0.0
+      KAFKA_BOOTSTRAP: broker:19092
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: $CLICKHOUSE_PASSWORD
     volumes:
       - ./src:/opt/project/src:ro
       - ./configs:/opt/project/configs:ro
+      - spark_work:/opt/spark-work
     mem_limit: 1536m
     healthcheck:
       test: ["CMD-SHELL", "/opt/spark/bin/spark-submit --version >/dev/null 2>&1"]
@@ -87,3 +96,4 @@ volumes:
   kafka_data:
   clickhouse_data:
   grafana_data:
+  spark_work:

@@ -1,0 +1,65 @@
+{
+  "_aciklama": "Eşik tabanlı karar işinin ayarları ve kavşak başına sinyal planları. Gerekçeler: src/decision/README.md.",
+  "controller": "threshold_v1",
+  "window_s": 10,
+  "smoothing_windows": 9,
+  "consecutive_windows": 6,
+  "min_control_interval_s": 120,
+  "initial_level": "orta",
+  "levels": ["dusuk", "orta", "yuksek"],
+  "min_green_s": 10,
+  "max_green_s": 75,
+  "intersections": [
+    {
+      "label": "J1",
+      "junction_id": "cluster_10011665509_14403966477_14403966478_1535250620_#2more",
+      "tls_id": "cluster_10011665509_14403966477_14403966478_1535250620_#2more",
+      "lane_count": 6,
+      "green_phases": {"0": ["J1_E_ANA", "J1_W"], "2": ["J1_SW"], "4": ["J1_E_BAG"]},
+      "yellow_s": 6,
+      "thresholds": {
+        "orta": {"up": 3.0, "down": 2.2},
+        "yuksek": {"up": 5.5, "down": 4.5}
+      },
+      "plans": {
+        "dusuk": {"0": 20, "2": 12, "4": 10},
+        "orta": {"0": 34, "2": 20, "4": 18},
+        "yuksek": {"0": 50, "2": 28, "4": 24}
+      }
+    },
+    {
+      "label": "J2",
+      "junction_id": "cluster_14403966472_14403966474_351098669_6386008775",
+      "tls_id": "cluster_14403966472_14403966474_351098669_6386008775",
+      "lane_count": 5,
+      "green_phases": {"0": ["J2_E", "J2_W"], "2": ["J2_S"]},
+      "yellow_s": 6,
+      "thresholds": {
+        "orta": {"up": 1.1, "down": 0.7},
+        "yuksek": {"up": 2.0, "down": 1.5}
+      },
+      "plans": {
+        "dusuk": {"0": 30, "2": 18},
+        "orta": {"0": 50, "2": 28},
+        "yuksek": {"0": 70, "2": 38}
+      }
+    },
+    {
+      "label": "J3",
+      "junction_id": "cluster_14403966480_14403966482_14403966483_14403966484_#2more",
+      "tls_id": "cluster_14403966480_14403966482_14403966483_14403966484_#2more",
+      "lane_count": 6,
+      "green_phases": {"0": ["J3_E_ANA", "J3_SW"], "2": ["J3_NW", "J3_E_BAG"]},
+      "yellow_s": 6,
+      "thresholds": {
+        "orta": {"up": 1.3, "down": 0.9},
+        "yuksek": {"up": 2.0, "down": 1.4}
+      },
+      "plans": {
+        "dusuk": {"0": 34, "2": 14},
+        "orta": {"0": 56, "2": 22},
+        "yuksek": {"0": 75, "2": 33}
+      }
+    }
+  ]
+}
