@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Weaving fix applied on top of bozulma_1000.net.xml.gz for the combined dataset.
+     On the 15 m edge 230240803#1, traffic from 157215057#0 enters lane _0 but needs lane _1
+     to reach 1037344618#0 (J1 SW approach), while straight traffic from 230240803#0 enters
+     lane _1 but needs lane _0. With teleport disabled, the two flows can block each other
+     permanently (seen with fixed signals in several seeds, e.g. 3, 5, 8 and 42).
+     Letting lane _0 also reach 1037344618#0 removes the forced lane swap. -->
+<connections>
+    <connection from="230240803#1" to="1037344618#0" fromLane="0" toLane="0" />
+</connections>

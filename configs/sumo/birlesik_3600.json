@@ -1,0 +1,15 @@
+{
+  "dataset": "birlesik_3600",
+  "base_net_file": "bozulma_1000.net.xml.gz",
+  "connection_file": "birlesik_3600.con.xml",
+  "net_file": "birlesik_3600.net.xml.gz",
+  "route_file": "birlesik_3600.rou.xml",
+  "additional_file": "birlesik_3600.add.xml",
+  "end_s": 3600,
+  "phases": [
+    {"scenario": "normal", "begin_s": 0, "end_s": 1200, "demand_file": "normal_600.trips.xml"},
+    {"scenario": "yogun", "begin_s": 1200, "end_s": 2400, "demand_file": "yogun_1000.rou.xml"},
+    {"scenario": "bozulma", "begin_s": 2400, "end_s": 3600, "demand_file": "yogun_1000.rou.xml",
+     "closed_edge": "1037344617#2", "closed_lanes": ["1037344617#2_1", "1037344617#2_2"]}
+  ]
+}

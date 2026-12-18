@@ -1,4 +1,9 @@
-"""Collect lane-level measurements from fixed-time SUMO scenarios."""
+"""Collect lane-level measurements from fixed-time SUMO scenarios.
+
+birlesik_3600 is the single dataset: normal, yogun and bozulma follow each other in one
+3600 s run (see configs/sumo/birlesik_3600.json) and every record carries its scenario.
+Record fields named in configs/clickhouse/init/001-schema.sql follow that table.
+"""
 
 import argparse
 import gzip
@@ -15,7 +20,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT / "configs" / "sumo"
-SCENARIOS = ("normal_600", "yogun_1000", "bozulma_1000")
+SCENARIOS = ("birlesik_3600", "normal_600", "yogun_1000", "bozulma_1000")
+COMBINED_SPEC = CONFIG_DIR / "birlesik_3600.json"
+# Measurement sections that differ by network; the first key present for a lane is used.
+NETWORK_PATH_KEYS = {
+    "bozulma_1000.net.xml.gz": ("disruption_upstream_paths",),
+    "birlesik_3600.net.xml.gz": ("combined_upstream_paths", "disruption_upstream_paths"),
+}
+ROUTE_LOOKAHEAD_EDGES = 4  # Current edge plus the edges up to the approach edge.
 MAPPING = Path(__file__).with_name("approaches.json")
 WINDOW_S = 10
 HALTING_SPEED_M_S = 0.1  # SUMO's halting-vehicle definition.
@@ -41,7 +53,7 @@ def load_traci():
     return traci, Path(traci.__file__).resolve().parents[2] / "bin"
 
 
-def load_mapping(network_path, scenario):
+def load_mapping(network_path):
     with gzip.open(network_path, "rb") as stream:
         network = ET.parse(stream)
     lanes = {
@@ -87,8 +99,10 @@ def load_mapping(network_path, scenario):
             indices = sorted({int(link.get("linkIndex")) for link in links})
             lane_rows[lane_id] = (approach, indices)
             upstream_paths = [approach.get("upstream_lanes", {}).get(lane_id, [])]
-            if scenario == "bozulma_1000":
-                upstream_paths = approach.get("disruption_upstream_paths", {}).get(lane_id, upstream_paths)
+            for key in NETWORK_PATH_KEYS.get(network_path.name, ()):
+                if lane_id in approach.get(key, {}):
+                    upstream_paths = approach[key][lane_id]
+                    break
             paths = [[*upstream, lane_id] for upstream in upstream_paths]
             for path in paths:
                 if any(next_lane not in successors[lane] for lane, next_lane in zip(path, path[1:])):
@@ -106,23 +120,27 @@ def load_mapping(network_path, scenario):
                 detector_lanes[via] = (lane_id, min(0.1, internal_lengths[via] / 2))
     if set(controlled) != {(a["tls_id"], lane_id) for lane_id, (a, _) in lane_rows.items()}:
         raise ValueError("The mapping does not cover the controlled lanes of the network.")
+    for segment, members in section_membership.items():
+        edges = [lane_rows[lane][0]["edge_id"] for lane in members]
+        if len(edges) != len(set(edges)):
+            raise ValueError(f"Segment {segment} feeds two lanes of the same approach edge")
     return lane_rows, detector_lanes, sections, section_membership
 
 
 def measurement_lane(vehicle_domain, vehicle, segment, section_membership, lane_rows):
     candidates = section_membership.get(segment, ())
-    if len(candidates) < 2:
-        return next(iter(candidates), None)
+    if not candidates:
+        return None
     route = vehicle_domain.getRoute(vehicle)
     index = vehicle_domain.getRouteIndex(vehicle)
     if index < 0:
         return None
-    # On the shared feed, attribute the vehicle by the first mapped branch in its local route.
+    # Count a vehicle on a section only if its route takes it to that approach next; through
+    # traffic sharing an upstream lane (or about to change lanes) is left out.
     destinations = {lane_rows[lane][0]["edge_id"]: lane for lane in candidates}
-    feeding_edges = {"1037344617#2", "1037344617#3"}
-    for edge in route[index:]:
-        if edge not in feeding_edges:
-            return destinations.get(edge)
+    for edge in route[index:index + ROUTE_LOOKAHEAD_EDGES]:
+        if edge in destinations:
+            return destinations[edge]
     return None
 
 
@@ -139,7 +157,22 @@ def make_probes(scratch, detector_lanes):
     return path, detectors
 
 
-def measure(traci, stream, lane_rows, detectors, sections, section_membership, duration, run_id, scenario):
+def scenario_labeller(dataset):
+    """Return a function giving the scenario of a measurement window from its start time."""
+    if dataset == "birlesik_3600":
+        phases = json.loads(COMBINED_SPEC.read_text(encoding="utf-8"))["phases"]
+        def label(window_start):
+            for phase in phases:
+                if phase["begin_s"] <= window_start < phase["end_s"]:
+                    return phase["scenario"]
+            raise ValueError(f"No scenario for window starting at {window_start}")
+        return label
+    name = dataset.split("_", 1)[0]
+    return lambda window_start: name
+
+
+def measure(traci, stream, lane_rows, detectors, sections, section_membership, duration, run_id, dataset):
+    scenario_of = scenario_labeller(dataset)
     previous_speeds = {}
     passages = Counter()
     stops = Counter()
@@ -187,40 +220,45 @@ def measure(traci, stream, lane_rows, detectors, sections, section_membership, d
                 raise RuntimeError(f"Expected fixed program on {tls}")
             signal[tls] = (traci.trafficlight.getPhase(tls), traci.trafficlight.getRedYellowGreenState(tls))
 
-        timestamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        # ClickHouse DateTime64(3, 'UTC') reads this form with its default input format.
+        timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+        scenario = scenario_of(second - WINDOW_S)
         for lane_id, (approach, indices) in lane_rows.items():
             count = traci.lane.getLastStepVehicleNumber(lane_id)
             vehicle_count = len(observed_vehicles[lane_id])
             section_lanes, path_lengths = sections[lane_id]
             phase, state = signal[approach["tls_id"]]
             record = {
-                "timestamp_utc": timestamp,
-                "simulation_time_s": second,
-                "window_start_s": second - WINDOW_S,
-                "window_end_s": second,
+                # Fields of traffic.measurements (configs/clickhouse/init/001-schema.sql).
+                "timestamp": timestamp,  # Wall-clock UTC when the window was written.
                 "run_id": run_id,
+                "dataset": dataset,
                 "scenario": scenario,
                 "strategy": "fixed",
-                "junction_id": approach["junction_id"],
+                "simulation_step": second,  # Simulation second at the end of the window.
+                "intersection_id": approach["junction_id"],
+                "phase_id": str(phase),
+                "vehicle_count": vehicle_count,  # Distinct vehicles seen on the section in the window.
+                "queue_length": queue[lane_id],  # Halted vehicles on the section at window end.
+                # Mean halted seconds per observed vehicle in the window.
+                "waiting_time": halted_seconds[lane_id] / vehicle_count if vehicle_count else None,
+                "mean_speed": traci.lane.getLastStepMeanSpeed(lane_id) if count else None,  # m/s
+                # Lane-level detail.
+                "window_start_s": second - WINDOW_S,
+                "window_end_s": second,
                 "approach_id": approach["approach_id"],
                 "edge_id": approach["edge_id"],
                 "lane_id": lane_id,
                 "passed_vehicle_count": passages[lane_id],
                 "queue_section_lane_ids": section_lanes,
                 "queue_section_length_m": path_lengths[0] if len(set(path_lengths)) == 1 else None,
-                "window_observed_vehicle_count": vehicle_count,
+                "queue_section_path_lengths_m": path_lengths,
                 "window_halted_vehicle_seconds": halted_seconds[lane_id],
-                "queue_length_vehicles": queue[lane_id],
-                "mean_halted_time_in_window_s": halted_seconds[lane_id] / vehicle_count if vehicle_count else None,
-                "average_speed_m_s": traci.lane.getLastStepMeanSpeed(lane_id) if count else None,
                 # SUMO 1.28 returns a length ratio from the lane API.
                 "occupancy_pct": 100 * traci.lane.getLastStepOccupancy(lane_id),
                 "stop_count": stops[lane_id],
-                "active_phase_id": phase,
                 "signal_state": "".join(state[index] for index in indices),
             }
-            if len(path_lengths) > 1:
-                record["queue_section_path_lengths_m"] = path_lengths
             stream.write(json.dumps(record, allow_nan=False) + "\n")
         stream.flush()
         passages.clear()
@@ -231,8 +269,8 @@ def measure(traci, stream, lane_rows, detectors, sections, section_membership, d
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scenario", choices=SCENARIOS, default="normal_600")
-    parser.add_argument("--duration", type=int, default=180, help="Simulation seconds (multiple of ten)")
+    parser.add_argument("--scenario", choices=SCENARIOS, default="birlesik_3600")
+    parser.add_argument("--duration", type=int, default=3600, help="Simulation seconds (multiple of ten)")
     parser.add_argument("--gui", action="store_true", help="Open and start SUMO-GUI")
     args = parser.parse_args()
     if not 10 <= args.duration <= 3600 or args.duration % WINDOW_S:
@@ -248,7 +286,7 @@ def main():
     settings = ET.parse(config)
     input_options = settings.find("input")
     net_file = CONFIG_DIR / input_options.find("net-file").get("value")
-    lane_rows, detector_lanes, sections, section_membership = load_mapping(net_file, args.scenario)
+    lane_rows, detector_lanes, sections, section_membership = load_mapping(net_file)
     input_additions = input_options.find("additional-files").get("value").split(",")
     # The wizard's output.add.xml is an edgeData export, unrelated to vehicle behavior.
     additions = [CONFIG_DIR / name for name in input_additions if name != "output.add.xml"]
@@ -260,14 +298,18 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="sumo-measurement-", dir=output.parent) as tmp:
         scratch = Path(tmp)
-        if args.scenario == "bozulma_1000":
-            disruption_path = CONFIG_DIR / "bozulma_1000.add.xml"
-            disruption = ET.parse(disruption_path)
-            for output_detector in disruption.findall("laneData"):
-                output_detector.set("file", str(scratch / Path(output_detector.get("file")).name))
-            scratch_disruption = scratch / disruption_path.name
-            disruption.write(scratch_disruption, encoding="utf-8", xml_declaration=True)
-            additions = [scratch_disruption if path == disruption_path else path for path in additions]
+        # Keep laneData exports of the scenario files out of the repository during measurement.
+        for index, path in enumerate(additions):
+            if path.suffix != ".xml":
+                continue
+            addition = ET.parse(path)
+            exports = addition.findall("laneData")
+            if not exports:
+                continue
+            for export in exports:
+                export.set("file", str(scratch / Path(export.get("file")).name))
+            additions[index] = scratch / path.name
+            addition.write(additions[index], encoding="utf-8", xml_declaration=True)
         probe, detectors = make_probes(scratch, detector_lanes)
         command = [
             binary, "-c", str(config), "--end", str(args.duration), "--seed", "42",
