@@ -15,6 +15,7 @@ import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -171,7 +172,8 @@ def scenario_labeller(dataset):
     return lambda window_start: name
 
 
-def measure(traci, stream, lane_rows, detectors, sections, section_membership, duration, run_id, dataset):
+def iter_windows(traci, lane_rows, detectors, sections, section_membership, duration, run_id, dataset):
+    """Advance SUMO second by second and yield (simulation_second, records) for each window."""
     scenario_of = scenario_labeller(dataset)
     previous_speeds = {}
     passages = Counter()
@@ -223,6 +225,7 @@ def measure(traci, stream, lane_rows, detectors, sections, section_membership, d
         # ClickHouse DateTime64(3, 'UTC') reads this form with its default input format.
         timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
         scenario = scenario_of(second - WINDOW_S)
+        records = []
         for lane_id, (approach, indices) in lane_rows.items():
             count = traci.lane.getLastStepVehicleNumber(lane_id)
             vehicle_count = len(observed_vehicles[lane_id])
@@ -259,12 +262,80 @@ def measure(traci, stream, lane_rows, detectors, sections, section_membership, d
                 "stop_count": stops[lane_id],
                 "signal_state": "".join(state[index] for index in indices),
             }
-            stream.write(json.dumps(record, allow_nan=False) + "\n")
-        stream.flush()
+            records.append(record)
         passages.clear()
         stops.clear()
         halted_seconds.clear()
         observed_vehicles.clear()
+        yield second, records
+
+
+def measure(traci, stream, lane_rows, detectors, sections, section_membership, duration, run_id, dataset):
+    for _, records in iter_windows(traci, lane_rows, detectors, sections, section_membership,
+                                   duration, run_id, dataset):
+        for record in records:
+            stream.write(json.dumps(record, allow_nan=False) + "\n")
+        stream.flush()
+
+
+def make_run_id(scenario):
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return f"{scenario.split('_', 1)[0]}_fixed_{stamp}_{uuid.uuid4().hex[:8]}"
+
+
+@contextmanager
+def simulation(scenario, duration, gui, scratch, gui_delay_ms=100):
+    """Start SUMO under TraCI for a fixed-time scenario and yield what iter_windows needs.
+
+    Yields (traci, lane_rows, detectors, sections, section_membership); SUMO is closed on exit.
+    Exports SUMO writes go to scratch, so pass a temporary directory.
+    """
+    traci, sumo_bin_dir = load_traci()
+    executable = "sumo-gui" if gui else "sumo"
+    binary = shutil.which(executable) or shutil.which(executable, path=str(sumo_bin_dir))
+    if not binary:
+        raise SystemExit(f"{executable} bulunamadı. SUMO bin klasörünü PATH'e ekle.")
+
+    config = CONFIG_DIR / f"{scenario}_fixed.sumocfg"
+    settings = ET.parse(config)
+    input_options = settings.find("input")
+    net_file = CONFIG_DIR / input_options.find("net-file").get("value")
+    lane_rows, detector_lanes, sections, section_membership = load_mapping(net_file)
+    input_additions = input_options.find("additional-files").get("value").split(",")
+    # The wizard's output.add.xml is an edgeData export, unrelated to vehicle behavior.
+    additions = [CONFIG_DIR / name for name in input_additions if name != "output.add.xml"]
+    # Keep laneData exports of the scenario files out of the repository during measurement.
+    for index, path in enumerate(additions):
+        if path.suffix != ".xml":
+            continue
+        addition = ET.parse(path)
+        exports = addition.findall("laneData")
+        if not exports:
+            continue
+        for export in exports:
+            export.set("file", str(scratch / Path(export.get("file")).name))
+        additions[index] = scratch / path.name
+        addition.write(additions[index], encoding="utf-8", xml_declaration=True)
+    probe, detectors = make_probes(scratch, detector_lanes)
+    command = [
+        binary, "-c", str(config), "--end", str(duration), "--seed", "42",
+        "--additional-files", ",".join(map(str, [*additions, probe])),
+        "--tripinfo-output", str(scratch / "trips.xml"),
+        "--statistic-output", str(scratch / "stats.xml"),
+        "--verbose", "false",
+    ]
+    if gui:
+        command.extend(["--start", "--delay", str(gui_delay_ms), "--quit-on-end"])
+    traci.start(command)
+    try:
+        yield traci, lane_rows, detectors, sections, section_membership
+    finally:
+        traci.close()
+
+
+def check_duration(parser, duration):
+    if not 10 <= duration <= 3600 or duration % WINDOW_S:
+        parser.error("--duration must be a multiple of 10 between 10 and 3600")
 
 
 def main():
@@ -273,65 +344,21 @@ def main():
     parser.add_argument("--duration", type=int, default=3600, help="Simulation seconds (multiple of ten)")
     parser.add_argument("--gui", action="store_true", help="Open and start SUMO-GUI")
     args = parser.parse_args()
-    if not 10 <= args.duration <= 3600 or args.duration % WINDOW_S:
-        parser.error("--duration must be a multiple of 10 between 10 and 3600")
+    check_duration(parser, args.duration)
 
-    traci, sumo_bin_dir = load_traci()
-    executable = "sumo-gui" if args.gui else "sumo"
-    binary = shutil.which(executable) or shutil.which(executable, path=str(sumo_bin_dir))
-    if not binary:
-        raise SystemExit(f"{executable} bulunamadı. SUMO bin klasörünü PATH'e ekle.")
-
-    config = CONFIG_DIR / f"{args.scenario}_fixed.sumocfg"
-    settings = ET.parse(config)
-    input_options = settings.find("input")
-    net_file = CONFIG_DIR / input_options.find("net-file").get("value")
-    lane_rows, detector_lanes, sections, section_membership = load_mapping(net_file)
-    input_additions = input_options.find("additional-files").get("value").split(",")
-    # The wizard's output.add.xml is an edgeData export, unrelated to vehicle behavior.
-    additions = [CONFIG_DIR / name for name in input_additions if name != "output.add.xml"]
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    run_prefix = args.scenario.split("_", 1)[0]
-    run_id = f"{run_prefix}_fixed_{stamp}_{uuid.uuid4().hex[:8]}"
+    run_id = make_run_id(args.scenario)
     output = ROOT / "data" / "output" / f"{run_id}.jsonl"
     output.parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="sumo-measurement-", dir=output.parent) as tmp:
         scratch = Path(tmp)
-        # Keep laneData exports of the scenario files out of the repository during measurement.
-        for index, path in enumerate(additions):
-            if path.suffix != ".xml":
-                continue
-            addition = ET.parse(path)
-            exports = addition.findall("laneData")
-            if not exports:
-                continue
-            for export in exports:
-                export.set("file", str(scratch / Path(export.get("file")).name))
-            additions[index] = scratch / path.name
-            addition.write(additions[index], encoding="utf-8", xml_declaration=True)
-        probe, detectors = make_probes(scratch, detector_lanes)
-        command = [
-            binary, "-c", str(config), "--end", str(args.duration), "--seed", "42",
-            "--additional-files", ",".join(map(str, [*additions, probe])),
-            "--tripinfo-output", str(scratch / "trips.xml"),
-            "--statistic-output", str(scratch / "stats.xml"),
-            "--verbose", "false",
-        ]
-        if args.gui:
-            command.extend(["--start", "--delay", "100", "--quit-on-end"])
-        traci.start(command)
         partial = scratch / "records.jsonl"
-        try:
+        with simulation(args.scenario, args.duration, args.gui, scratch) as (traci, *network):
             with partial.open("w", encoding="utf-8") as stream:
-                measure(traci, stream, lane_rows, detectors, sections, section_membership,
-                        args.duration, run_id, args.scenario)
-        finally:
-            traci.close()
+                measure(traci, stream, *network, args.duration, run_id, args.scenario)
         partial.rename(output)
     print(output)
 
 
 if __name__ == "__main__":
     main()
-
