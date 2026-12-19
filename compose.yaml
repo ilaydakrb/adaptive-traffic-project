@@ -19,6 +19,8 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      # Single node: do not fence the broker when a busy host delays its own heartbeat (default 9 s).
+      KAFKA_BROKER_SESSION_TIMEOUT_MS: 30000
     volumes:
       - kafka_data:/var/lib/kafka/data
     mem_limit: 768m
@@ -85,11 +87,16 @@ services:
       GF_SECURITY_ADMIN_USER: $GRAFANA_ADMIN_USER
       GF_SECURITY_ADMIN_PASSWORD: $GRAFANA_ADMIN_PASSWORD
       GF_USERS_ALLOW_SIGN_UP: "false"
+      # Demo: the dashboard opens without logging in (read-only). The port is bound to 127.0.0.1 only.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/trafik-demo.json
       GF_PLUGINS_PREINSTALL: grafana-clickhouse-datasource
       CLICKHOUSE_PASSWORD: $CLICKHOUSE_PASSWORD
     volumes:
       - grafana_data:/var/lib/grafana
       - ./configs/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/var/lib/grafana/dashboards:ro
     mem_limit: 384m
 
 volumes:

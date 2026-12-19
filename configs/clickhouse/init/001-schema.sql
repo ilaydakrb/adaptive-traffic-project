@@ -35,7 +35,10 @@ CREATE TABLE IF NOT EXISTS traffic.measurements
     -- empty for records loaded from JSONL. Used for end-to-end latency.
     produced_at Nullable(DateTime64(3, 'UTC')),
     -- Signal plan the light ran at window end: 'fixed' or a decision plan_id (src/control).
-    signal_plan LowCardinality(String) DEFAULT 'fixed'
+    signal_plan LowCardinality(String) DEFAULT 'fixed',
+    -- UTC wall clock when the row reached ClickHouse (filled by the server). With produced_at it
+    -- gives the end-to-end latency producer -> Kafka -> Spark -> ClickHouse (Grafana).
+    ingested_at DateTime64(3, 'UTC') DEFAULT now64(3)
 )
 ENGINE = MergeTree
 ORDER BY (dataset, strategy, run_id, simulation_step, intersection_id, lane_id);

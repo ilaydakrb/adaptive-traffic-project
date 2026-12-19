@@ -48,6 +48,11 @@ def make_producer(bootstrap):
         client_id="traffic-sumo-producer",
         acks="all",
         linger_ms=20,
+        # A short broker stall (e.g. a busy Docker VM) briefly leaves partitions without a leader;
+        # retry instead of ending the run. One request in flight keeps the records in order.
+        retries=10,
+        retry_backoff_ms=500,
+        max_in_flight_requests_per_connection=1,
         key_serializer=lambda key: key.encode("utf-8"),
         value_serializer=lambda value: json.dumps(value, allow_nan=False).encode("utf-8"),
     )

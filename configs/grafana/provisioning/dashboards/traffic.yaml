@@ -1,0 +1,13 @@
+apiVersion: 1
+
+# Loads every dashboard JSON in the repo's dashboards/ folder (mounted at /var/lib/grafana/dashboards).
+providers:
+  - name: Trafik panoları
+    folder: Trafik
+    type: file
+    disableDeletion: true
+    allowUiUpdates: true
+    updateIntervalSeconds: 10
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

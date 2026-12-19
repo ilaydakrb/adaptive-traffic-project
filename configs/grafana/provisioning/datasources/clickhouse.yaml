@@ -1,7 +1,14 @@
 apiVersion: 1
 
+# Recreated on every start, so a Grafana volume made before the fixed uid below still loads.
+deleteDatasources:
+  - name: Traffic ClickHouse
+    orgId: 1
+
 datasources:
   - name: Traffic ClickHouse
+    # Fixed uid: dashboards/*.json refer to the datasource by it.
+    uid: traffic-clickhouse
     type: grafana-clickhouse-datasource
     access: proxy
     isDefault: true

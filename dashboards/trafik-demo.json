@@ -1,0 +1,1805 @@
+{
+  "uid": "trafik-demo",
+  "title": "Adaptif trafik ışığı: demo",
+  "description": "Baraj Yolu, 3 kavşak. Sabit 90 s program ile Spark eşik tabanlı adaptif kontrolün karşılaştırması.",
+  "tags": [
+    "trafik",
+    "demo"
+  ],
+  "timezone": "utc",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "5s",
+  "schemaVersion": 41,
+  "time": {
+    "from": "1970-01-01T00:00:00.000Z",
+    "to": "1970-01-01T01:00:00.000Z"
+  },
+  "timepicker": {
+    "hidden": true,
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m"
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "fixed_run",
+        "label": "Sabit koşu",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "traffic-clickhouse"
+        },
+        "query": {
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT DISTINCT run_id FROM traffic.measurements WHERE strategy = 'fixed' ORDER BY run_id DESC"
+        },
+        "definition": "SELECT DISTINCT run_id FROM traffic.measurements WHERE strategy = 'fixed' ORDER BY run_id DESC",
+        "refresh": 2,
+        "sort": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "current": {}
+      },
+      {
+        "name": "adaptive_run",
+        "label": "Adaptif koşu",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "traffic-clickhouse"
+        },
+        "query": {
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT DISTINCT run_id FROM traffic.measurements WHERE strategy = 'adaptive' ORDER BY run_id DESC"
+        },
+        "definition": "SELECT DISTINCT run_id FROM traffic.measurements WHERE strategy = 'adaptive' ORDER BY run_id DESC",
+        "refresh": 2,
+        "sort": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "current": {}
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Aktif senaryo",
+      "description": "Adaptif koşunun son ölçüm penceresindeki senaryo.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT scenario FROM traffic.measurements WHERE run_id = '${adaptive_run}'\nORDER BY simulation_step DESC LIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "normal": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "Normal"
+                },
+                "yogun": {
+                  "color": "orange",
+                  "index": 1,
+                  "text": "Yoğun"
+                },
+                "bozulma": {
+                  "color": "red",
+                  "index": 2,
+                  "text": "Bozulma (şerit kapalı)"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Sim. zamanı",
+      "description": "Adaptif koşunun ulaştığı simülasyon saniyesi (3600 s = koşu sonu).",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT max(simulation_step) AS t FROM traffic.measurements WHERE run_id = '${adaptive_run}'",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dthms",
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Seçili plan (adaptif)",
+      "description": "Her kavşağın şu an çalışan planı (signal_plan). Yeşil: düşük, sarı: orta, kırmızı: yüksek yük planı.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT argMaxIf(signal_plan, simulation_step, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J1') AS J1,\n       argMaxIf(signal_plan, simulation_step, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J2') AS J2,\n       argMaxIf(signal_plan, simulation_step, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J3') AS J3\nFROM traffic.measurements WHERE run_id = '${adaptive_run}'",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "fixed": {
+                  "color": "#8e8e8e",
+                  "index": 0,
+                  "text": "sabit"
+                }
+              }
+            },
+            {
+              "type": "regex",
+              "options": {
+                "pattern": "^J\\d_dusuk$",
+                "result": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "düşük"
+                }
+              }
+            },
+            {
+              "type": "regex",
+              "options": {
+                "pattern": "^J\\d_orta$",
+                "result": {
+                  "color": "yellow",
+                  "index": 2,
+                  "text": "orta"
+                }
+              }
+            },
+            {
+              "type": "regex",
+              "options": {
+                "pattern": "^J\\d_yuksek$",
+                "result": {
+                  "color": "red",
+                  "index": 3,
+                  "text": "yüksek"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 7,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Kayıt/sn",
+      "description": "Son 10 saniyede ClickHouse'a yazılan ölçüm kaydı sayısı / 10 (tüm koşular). Koşu yokken 0.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() / 10 AS kayit_sn FROM traffic.measurements\nWHERE ingested_at > now64(3) - INTERVAL 10 SECOND",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Gecikme",
+      "description": "Uçtan uca gecikme, adaptif koşu: kaydın SUMO tarafında Kafka'ya verildiği an ile ClickHouse'a yazıldığı an arası (Kafka -> Spark -> ClickHouse).",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT quantile(0.5)(dateDiff('millisecond', produced_at, ingested_at)) AS medyan,\n       quantile(0.95)(dateDiff('millisecond', produced_at, ingested_at)) AS p95\nFROM traffic.measurements WHERE run_id = '${adaptive_run}' AND produced_at IS NOT NULL",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Karar",
+      "description": "Karar gecikmesi. Plan değişikliği kararları: son ölçümün üreticiden çıkışı ile Spark'ın kararı vermesi arası.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT quantile(0.5)(latency_ms) AS medyan, quantile(0.95)(latency_ms) AS p95\nFROM traffic.decisions WHERE run_id = '${adaptive_run}' AND previous_level != ''",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 6,
+      "gridPos": {
+        "x": 21,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      }
+    },
+    {
+      "type": "state-timeline",
+      "title": "Senaryo ve seçili planlar (adaptif koşu)",
+      "description": "Yatay eksen simülasyon zamanıdır (00:20 = 20. dakika). Senaryolar: 0-20 dk normal, 20-40 dk yoğun, 40-60 dk bozulma. Plan, ışığın pencere sonunda çalıştırdığı plandır; karar bir sonraki döngü başında devreye girer.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT toDateTime(simulation_step, 'UTC') AS t, any(scenario) AS Senaryo,\n       anyIf(signal_plan, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J1') AS `J1 planı`,\n       anyIf(signal_plan, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J2') AS `J2 planı`,\n       anyIf(signal_plan, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J3') AS `J3 planı`\nFROM traffic.measurements WHERE run_id = '${adaptive_run}'\nGROUP BY simulation_step ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "normal": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "Normal"
+                },
+                "yogun": {
+                  "color": "orange",
+                  "index": 1,
+                  "text": "Yoğun"
+                },
+                "bozulma": {
+                  "color": "red",
+                  "index": 2,
+                  "text": "Bozulma (şerit kapalı)"
+                }
+              }
+            },
+            {
+              "type": "value",
+              "options": {
+                "fixed": {
+                  "color": "#8e8e8e",
+                  "index": 0,
+                  "text": "sabit"
+                }
+              }
+            },
+            {
+              "type": "regex",
+              "options": {
+                "pattern": "^J\\d_dusuk$",
+                "result": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "düşük"
+                }
+              }
+            },
+            {
+              "type": "regex",
+              "options": {
+                "pattern": "^J\\d_orta$",
+                "result": {
+                  "color": "yellow",
+                  "index": 2,
+                  "text": "orta"
+                }
+              }
+            },
+            {
+              "type": "regex",
+              "options": {
+                "pattern": "^J\\d_yuksek$",
+                "result": {
+                  "color": "red",
+                  "index": 3,
+                  "text": "yüksek"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#8e8e8e",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "auto",
+        "rowHeight": 0.85,
+        "mergeValues": true,
+        "alignValue": "center",
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "Kuyruk ve bekleme: sabit program (solda) ve adaptif kontrol (sağda)",
+      "collapsed": false,
+      "panels": [],
+      "id": 8,
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Kuyruk uzunluğu: SABİT (90 s, eşit yeşil)",
+      "description": "Kavşaktaki giriş şeritlerinde duran araç sayısı (pencere sonu), 1 dakikalık ortalama. Yatay eksen simülasyon zamanıdır (00:20 = 20. dakika). Senaryolar: 0-20 dk normal, 20-40 dk yoğun, 40-60 dk bozulma.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT toDateTime(intDiv(simulation_step + 59, 60) * 60, 'UTC') AS t,\n       sumIf(queue_length, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J1') / uniqExactIf(simulation_step, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J1') AS J1,\n       sumIf(queue_length, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J2') / uniqExactIf(simulation_step, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J2') AS J2,\n       sumIf(queue_length, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J3') / uniqExactIf(simulation_step, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J3') AS J3\nFROM traffic.measurements WHERE run_id = '${fixed_run}'\nGROUP BY t ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "axisLabel": "araç",
+            "lineInterpolation": "smooth"
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J1"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Kuyruk uzunluğu: ADAPTİF",
+      "description": "Kavşaktaki giriş şeritlerinde duran araç sayısı (pencere sonu), 1 dakikalık ortalama. Yatay eksen simülasyon zamanıdır (00:20 = 20. dakika). Senaryolar: 0-20 dk normal, 20-40 dk yoğun, 40-60 dk bozulma.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT toDateTime(intDiv(simulation_step + 59, 60) * 60, 'UTC') AS t,\n       sumIf(queue_length, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J1') / uniqExactIf(simulation_step, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J1') AS J1,\n       sumIf(queue_length, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J2') / uniqExactIf(simulation_step, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J2') AS J2,\n       sumIf(queue_length, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J3') / uniqExactIf(simulation_step, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J3') AS J3\nFROM traffic.measurements WHERE run_id = '${adaptive_run}'\nGROUP BY t ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "axisLabel": "araç",
+            "lineInterpolation": "smooth"
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J1"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Bekleme süresi: SABİT",
+      "description": "Araç başına bekleme süresi (duran araç-saniye / araç sayısı), 1 dakikalık. Yatay eksen simülasyon zamanıdır (00:20 = 20. dakika). Senaryolar: 0-20 dk normal, 20-40 dk yoğun, 40-60 dk bozulma.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT toDateTime(intDiv(simulation_step + 59, 60) * 60, 'UTC') AS t,\n       sumIf(window_halted_vehicle_seconds, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J1') / nullIf(sumIf(vehicle_count, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J1'), 0) AS J1,\n       sumIf(window_halted_vehicle_seconds, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J2') / nullIf(sumIf(vehicle_count, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J2'), 0) AS J2,\n       sumIf(window_halted_vehicle_seconds, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J3') / nullIf(sumIf(vehicle_count, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J3'), 0) AS J3\nFROM traffic.measurements WHERE run_id = '${fixed_run}'\nGROUP BY t ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "axisLabel": "s / araç",
+            "lineInterpolation": "smooth"
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J1"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Bekleme süresi: ADAPTİF",
+      "description": "Araç başına bekleme süresi (duran araç-saniye / araç sayısı), 1 dakikalık. Yatay eksen simülasyon zamanıdır (00:20 = 20. dakika). Senaryolar: 0-20 dk normal, 20-40 dk yoğun, 40-60 dk bozulma.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT toDateTime(intDiv(simulation_step + 59, 60) * 60, 'UTC') AS t,\n       sumIf(window_halted_vehicle_seconds, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J1') / nullIf(sumIf(vehicle_count, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J1'), 0) AS J1,\n       sumIf(window_halted_vehicle_seconds, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J2') / nullIf(sumIf(vehicle_count, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J2'), 0) AS J2,\n       sumIf(window_halted_vehicle_seconds, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J3') / nullIf(sumIf(vehicle_count, multiIf(startsWith(intersection_id, 'cluster_100116'), 'J1', startsWith(intersection_id, 'cluster_14403966472'), 'J2', 'J3') = 'J3'), 0) AS J3\nFROM traffic.measurements WHERE run_id = '${adaptive_run}'\nGROUP BY t ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "axisLabel": "s / araç",
+            "lineInterpolation": "smooth"
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J1"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 12,
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "row",
+      "title": "Sabit ve adaptif karşılaştırma",
+      "collapsed": false,
+      "panels": [],
+      "id": 13,
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Toplam kuyruk: sabit ve adaptif üst üste",
+      "description": "Üç kavşağın toplam kuyruğu (duran araç), 1 dakikalık ortalama. Yatay eksen simülasyon zamanıdır (00:20 = 20. dakika). Senaryolar: 0-20 dk normal, 20-40 dk yoğun, 40-60 dk bozulma.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT toDateTime(intDiv(simulation_step + 59, 60) * 60, 'UTC') AS t,\n       sumIf(queue_length, run_id = '${fixed_run}') / nullIf(uniqExactIf(simulation_step, run_id = '${fixed_run}'), 0) AS Sabit,\n       sumIf(queue_length, run_id = '${adaptive_run}') / nullIf(uniqExactIf(simulation_step, run_id = '${adaptive_run}'), 0) AS Adaptif\nFROM traffic.measurements WHERE run_id IN ('${fixed_run}', '${adaptive_run}')\nGROUP BY t ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "axisLabel": "araç",
+            "lineInterpolation": "smooth"
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sabit"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Adaptif"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "table",
+      "title": "Senaryo bazında ortalamalar",
+      "description": "Kuyruk: pencere sonunda duran araç (üç kavşak toplamı). Duran araç: 10 s boyunca ortalama duran araç (karar göstergesi, üç kavşak toplamı). Bekleme: araç başına duran saniye. Negatif değişim adaptifin daha iyi olduğu anlamına gelir (yeşil). Adaptif koşu sürerken yalnızca o ana kadarki pencereler kıyaslanır.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT multiIf(scenario = 'normal', '1. Normal', scenario = 'yogun', '2. Yoğun', '3. Bozulma') AS Senaryo,\n       round(sumIf(queue_length, run_id = '${fixed_run}') / uniqExactIf(simulation_step, run_id = '${fixed_run}'), 2) AS `Kuyruk sabit`, round(sumIf(queue_length, run_id = '${adaptive_run}') / uniqExactIf(simulation_step, run_id = '${adaptive_run}'), 2) AS `Kuyruk adaptif`,\n       round(100 * (sumIf(queue_length, run_id = '${adaptive_run}') / uniqExactIf(simulation_step, run_id = '${adaptive_run}') - sumIf(queue_length, run_id = '${fixed_run}') / uniqExactIf(simulation_step, run_id = '${fixed_run}')) / nullIf(sumIf(queue_length, run_id = '${fixed_run}') / uniqExactIf(simulation_step, run_id = '${fixed_run}'), 0), 1) AS `Kuyruk değişim %`,\n       round(sumIf(window_halted_vehicle_seconds, run_id = '${fixed_run}') / 10 / uniqExactIf(simulation_step, run_id = '${fixed_run}'), 2) AS `Duran araç sabit`, round(sumIf(window_halted_vehicle_seconds, run_id = '${adaptive_run}') / 10 / uniqExactIf(simulation_step, run_id = '${adaptive_run}'), 2) AS `Duran araç adaptif`,\n       round(100 * (sumIf(window_halted_vehicle_seconds, run_id = '${adaptive_run}') / 10 / uniqExactIf(simulation_step, run_id = '${adaptive_run}') - sumIf(window_halted_vehicle_seconds, run_id = '${fixed_run}') / 10 / uniqExactIf(simulation_step, run_id = '${fixed_run}')) / nullIf(sumIf(window_halted_vehicle_seconds, run_id = '${fixed_run}') / 10 / uniqExactIf(simulation_step, run_id = '${fixed_run}'), 0), 1) AS `Duran araç değişim %`,\n       round(sumIf(window_halted_vehicle_seconds, run_id = '${fixed_run}') / sumIf(vehicle_count, run_id = '${fixed_run}'), 2) AS `Bekleme sabit (s)`, round(sumIf(window_halted_vehicle_seconds, run_id = '${adaptive_run}') / sumIf(vehicle_count, run_id = '${adaptive_run}'), 2) AS `Bekleme adaptif (s)`,\n       round(100 * (sumIf(window_halted_vehicle_seconds, run_id = '${adaptive_run}') / sumIf(vehicle_count, run_id = '${adaptive_run}') - sumIf(window_halted_vehicle_seconds, run_id = '${fixed_run}') / sumIf(vehicle_count, run_id = '${fixed_run}')) / nullIf(sumIf(window_halted_vehicle_seconds, run_id = '${fixed_run}') / sumIf(vehicle_count, run_id = '${fixed_run}'), 0), 1) AS `Bekleme değişim %`\nFROM traffic.measurements WHERE run_id IN ('${fixed_run}', '${adaptive_run}')\nGROUP BY scenario ORDER BY Senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*değişim %"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "text",
+                      "value": 0
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.0001
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 12,
+        "y": 29,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "row",
+      "title": "Kararlar (Spark eşik kontrolü, adaptif koşu)",
+      "collapsed": false,
+      "panels": [],
+      "id": 16,
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Karar göstergesi (yumuşatılmış ortalama duran araç)",
+      "description": "Spark'ın her 10 s penceresinde hesapladığı gösterge (9 pencerelik hareketli ortalama). Eşikler kavşak başına ayrı: J1 3,0/5,5; J2 1,1/2,0; J3 1,3/2,0 (orta/yüksek). Yatay eksen simülasyon zamanıdır (00:20 = 20. dakika). Senaryolar: 0-20 dk normal, 20-40 dk yoğun, 40-60 dk bozulma.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT toDateTime(simulation_step, 'UTC') AS t,\n       anyIf(indicator, intersection_label = 'J1') AS J1,\n       anyIf(indicator, intersection_label = 'J2') AS J2,\n       anyIf(indicator, intersection_label = 'J3') AS J3\nFROM traffic.decision_state WHERE run_id = '${adaptive_run}'\nGROUP BY simulation_step ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "axisLabel": "araç",
+            "lineInterpolation": "smooth"
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J1"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "J3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 17,
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 10,
+        "h": 9
+      }
+    },
+    {
+      "type": "table",
+      "title": "Karar zaman çizelgesi",
+      "description": "Spark'ın verdiği plan değişiklikleri (en yenisi üstte). İlk satırlar başlangıç planı.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT simulation_step AS `Sim. zamanı`, intersection_label AS `Kavşak`, scenario AS Senaryo,\n       concat(if(previous_level = '', 'başlangıç', previous_level), ' → ', level) AS `Değişim`,\n       plan_id AS Plan, arrayStringConcat(arrayMap(x -> toString(x), green_s), ' / ') AS `Yeşil (s)`,\n       cycle_s AS `Döngü (s)`, round(indicator, 2) AS `Gösterge`, reason AS `Gerekçe`,\n       latency_ms AS `Gecikme (ms)`\nFROM traffic.decisions WHERE run_id = '${adaptive_run}'\nORDER BY simulation_step DESC, `Kavşak`",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sim. zamanı"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dthms"
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Kavşak"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 65
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Senaryo"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "normal": {
+                        "color": "green",
+                        "index": 0,
+                        "text": "Normal"
+                      },
+                      "yogun": {
+                        "color": "orange",
+                        "index": 1,
+                        "text": "Yoğun"
+                      },
+                      "bozulma": {
+                        "color": "red",
+                        "index": 2,
+                        "text": "Bozulma (şerit kapalı)"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Plan"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "fixed": {
+                        "color": "#8e8e8e",
+                        "index": 0,
+                        "text": "sabit"
+                      }
+                    }
+                  },
+                  {
+                    "type": "regex",
+                    "options": {
+                      "pattern": "^J\\d_dusuk$",
+                      "result": {
+                        "color": "green",
+                        "index": 1,
+                        "text": "düşük"
+                      }
+                    }
+                  },
+                  {
+                    "type": "regex",
+                    "options": {
+                      "pattern": "^J\\d_orta$",
+                      "result": {
+                        "color": "yellow",
+                        "index": 2,
+                        "text": "orta"
+                      }
+                    }
+                  },
+                  {
+                    "type": "regex",
+                    "options": {
+                      "pattern": "^J\\d_yuksek$",
+                      "result": {
+                        "color": "red",
+                        "index": 3,
+                        "text": "yüksek"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Gecikme (ms)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 18,
+      "gridPos": {
+        "x": 10,
+        "y": 39,
+        "w": 14,
+        "h": 9
+      }
+    },
+    {
+      "type": "row",
+      "title": "Akış performansı (SUMO → Kafka → Spark → ClickHouse)",
+      "collapsed": false,
+      "panels": [],
+      "id": 19,
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Uçtan uca gecikme",
+      "description": "Kaydın Kafka'ya verildiği an ile ClickHouse'a yazıldığı an arası, 1 dakikalık. Spark 1 s'lik mikro-yığınlarla çalışır. Yatay eksen simülasyon zamanıdır (00:20 = 20. dakika). Senaryolar: 0-20 dk normal, 20-40 dk yoğun, 40-60 dk bozulma.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT toDateTime(intDiv(simulation_step + 59, 60) * 60, 'UTC') AS t,\n       quantileIf(0.5)(dateDiff('millisecond', produced_at, ingested_at), run_id = '${fixed_run}') AS `Sabit medyan`,\n       quantileIf(0.5)(dateDiff('millisecond', produced_at, ingested_at), run_id = '${adaptive_run}') AS `Adaptif medyan`,\n       quantileIf(0.95)(dateDiff('millisecond', produced_at, ingested_at), run_id = '${adaptive_run}') AS `Adaptif p95`\nFROM traffic.measurements WHERE run_id IN ('${fixed_run}', '${adaptive_run}') AND produced_at IS NOT NULL\nGROUP BY t ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "axisLabel": "ms",
+            "lineInterpolation": "smooth"
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sabit medyan"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Adaptif medyan"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Adaptif p95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 20,
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Kayıt/sn (simülasyon zamanına göre)",
+      "description": "Her simülasyon dakikasında üretilen kayıt sayısı / o kayıtların üretildiği duvar saati süresi. Her 10 s pencerede 17 şerit kaydı; --speed 5 ile yaklaşık 8,5 kayıt/sn. Yatay eksen simülasyon zamanıdır (00:20 = 20. dakika). Senaryolar: 0-20 dk normal, 20-40 dk yoğun, 40-60 dk bozulma.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t,\n       sumIf(rate, run_id = '${fixed_run}') AS Sabit,\n       sumIf(rate, run_id = '${adaptive_run}') AS Adaptif\nFROM (\n    SELECT t, run_id,\n           cnt / nullIf(dateDiff('millisecond',\n                                 lagInFrame(last_p, 1, first_p) OVER (PARTITION BY run_id ORDER BY t),\n                                 last_p) / 1000, 0) AS rate\n    FROM (\n        SELECT toDateTime(intDiv(simulation_step + 59, 60) * 60, 'UTC') AS t, run_id, count() AS cnt,\n               min(produced_at) AS first_p, max(produced_at) AS last_p\n        FROM traffic.measurements WHERE run_id IN ('${fixed_run}', '${adaptive_run}') AND produced_at IS NOT NULL\n        GROUP BY t, run_id\n    )\n)\nGROUP BY t ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "axisLabel": "kayıt/sn",
+            "lineInterpolation": "smooth"
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sabit"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Adaptif"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 21,
+      "gridPos": {
+        "x": 12,
+        "y": 49,
+        "w": 12,
+        "h": 8
+      }
+    }
+  ]
+}
