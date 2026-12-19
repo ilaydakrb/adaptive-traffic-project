@@ -50,7 +50,21 @@ Hocanın ~20 örneği 10 s pencerede 200 s eder; bu, 1200 s'lik bir senaryo böl
 
 **Minimum kontrol aralığı (120 s).** İki plan değişikliği arasında en az 120 simülasyon saniyesi (en kısa plan döngüsünün iki katı, en uzun döngünün bir katı) olmalı; yeni plan en az bir tam döngü çalışmadan tekrar değişmez. Bekleme süresi dolarken sayaç saymaya devam eder, süre dolduğunda değişim hemen yapılır. Her karar en fazla bir seviye değiştirir.
 
-**Planlar.** Her kavşak için yeşil süreler `configs/decision/threshold_plans.json` içinde; sarılar 6 s sabit, döngü düşük/orta/yüksek = 60/90/120 s. Orta plan sabit programla aynı döngüde (90 s) ama yeşil süre ana akış fazına kaydırılmış (sabit koşudaki faz başına bekleme oranlarına göre). Yeşil süre 10–75 s arasında tutulur (config doğrulaması bunu denetler). Başlangıç seviyesi orta.
+**Planlar.** Her kavşak için yeşil süreler `configs/decision/threshold_plans.json` içinde; sarılar 6 s sabit. Döngüler düşük/orta/yüksek: J1 54/66/80 s, J2 ve J3 44/54/66 s. Yeşil süre faz grupları arasında sabit koşudaki faz başına bekleme oranına göre dağıtılır (J1 %50/%27/%23, J2 %64/%36, J3 %72/%28). Yeşil süre 10–60 s arasında tutulur (config doğrulaması bunu denetler). Başlangıç seviyesi orta.
+
+İlk sürümde döngüler 60/90/120 s idi. Kapalı döngüde (src/control) yüksek planın 120 s döngüsü kırmızıda bekleyen araç sayısını artırdı, gösterge yüksek kaldı ve kavşak yüksek planda kilitlendi (bozulmada bekleme sabite göre %18 arttı). Ağ doygun olmadığı için kısa döngüler daha az gecikme veriyor (Webster'in en iyi döngüsü kayıp süre 12–18 s ile bu yüklerde 45–65 s civarı). `src/control/simulate_closed_loop.py` ile denenen seçenekler (ortalama bekleme, s; normal / yoğun / bozulma):
+
+| Seçenek | Bekleme |
+|---|---|
+| Sabit program (90 s, eşit yeşil) | 20,2 / 32,2 / 33,1 |
+| Adaptif, 60/90/120 s döngü | 14,2 / 34,5 / 38,3 |
+| Adaptif, 60/75/90 s (J2/J3 50/60/75) | 17,3 / 25,9 / 25,5 |
+| Adaptif, eşit yeşil, 60/75/90 s | 15,7 / 37,4 / 43,8 |
+| **Adaptif, 54/66/80 s (J2/J3 44/54/66), seçilen** | **16,1 / 20,8 / 23,9** |
+| Adaptif, 48/60/72 s (J2/J3 40/48/60) | 14,4 / 22,2 / 23,2 |
+| Hep "orta" plan (66/54 s), seviye değişmeden | 16,2 / 23,3 / 22,3 |
+
+Son satır önemli: kazancın çoğu kısa döngü ve talebe göre yeşil dağılımından geliyor; seviye değişikliği yoğun bölümde ek %11 kazandırıyor, bozulmada sabit orta plandan %7 geride. Seçilen seçenek, en düşük yeşil süreleri koruyarak (10 s altına inmeden) en düşük toplam beklemeyi verenlerden.
 
 ## Çıktılar
 
@@ -61,4 +75,5 @@ ClickHouse `traffic.decision_state`: her kavşak ve pencere için gösterge, sev
 ## Sınırlar
 
 - Karar durumu (hareketli ortalama, seviye, sayaç) Spark sürücüsünde tutulur; iş yeniden başlarsa yayında olan koşular başlangıç seviyesinden devam eder. Kafka konumları checkpoint'lidir; yeniden başlatmada son mikro-yığın ClickHouse'a ikinci kez yazılabilir (en az bir kez teslim).
-- Eşikler sabit süreli kontrol altındaki ölçümlere göre ayarlandı. Planlar TraCI ile uygulandığında kuyruklar değişecek; eşikler adaptif koşuyla yeniden kontrol edilmeli.
+- Eşikler sabit süreli kontrol altındaki ölçümlere göre ayarlandı. Kısa döngülü planlarda kuyruklar azaldığı için kavşaklar daha çok düşük/orta seviyede kalıyor; eşikleri adaptif koşunun ölçümleriyle yeniden ayarlamak bir sonraki ince ayar adımı.
+- Tablodaki karşılaştırmalar tek tohumla (42) yapıldı; nihai deneyde birkaç tohumla tekrar gerekir.

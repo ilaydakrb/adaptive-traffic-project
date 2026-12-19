@@ -33,7 +33,9 @@ CREATE TABLE IF NOT EXISTS traffic.measurements
     signal_state String,
     -- UTC wall clock when the Kafka producer sent the record (src/streaming/kafka_producer.py);
     -- empty for records loaded from JSONL. Used for end-to-end latency.
-    produced_at Nullable(DateTime64(3, 'UTC'))
+    produced_at Nullable(DateTime64(3, 'UTC')),
+    -- Signal plan the light ran at window end: 'fixed' or a decision plan_id (src/control).
+    signal_plan LowCardinality(String) DEFAULT 'fixed'
 )
 ENGINE = MergeTree
 ORDER BY (dataset, strategy, run_id, simulation_step, intersection_id, lane_id);

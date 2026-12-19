@@ -172,8 +172,13 @@ def scenario_labeller(dataset):
     return lambda window_start: name
 
 
-def iter_windows(traci, lane_rows, detectors, sections, section_membership, duration, run_id, dataset):
-    """Advance SUMO second by second and yield (simulation_second, records) for each window."""
+def iter_windows(traci, lane_rows, detectors, sections, section_membership, duration, run_id, dataset,
+                 strategy="fixed", controller=None):
+    """Advance SUMO second by second and yield (simulation_second, records) for each window.
+
+    controller (src/control/plan_controller.PlanController) is stepped after every simulation
+    second and names the signal plan each light runs; without one every light runs "fixed".
+    """
     scenario_of = scenario_labeller(dataset)
     previous_speeds = {}
     passages = Counter()
@@ -189,6 +194,8 @@ def iter_windows(traci, lane_rows, detectors, sections, section_membership, dura
         now = traci.simulation.getTime()
         if now != second:
             raise RuntimeError(f"Unexpected SUMO simulation time: {now}")
+        if controller is not None:
+            controller.step(second)
 
         for detector, lane_id in detectors.items():
             for vehicle_id, _, entry_time, _, _ in traci.inductionloop.getVehicleData(detector):
@@ -218,9 +225,11 @@ def iter_windows(traci, lane_rows, detectors, sections, section_membership, dura
             continue
         signal = {}
         for tls in tls_ids:
+            # The adaptive controller keeps the fixed program's phases and changes only durations.
             if traci.trafficlight.getProgram(tls) != "fixed":
                 raise RuntimeError(f"Expected fixed program on {tls}")
-            signal[tls] = (traci.trafficlight.getPhase(tls), traci.trafficlight.getRedYellowGreenState(tls))
+            plan = controller.plan_of(tls) if controller is not None else "fixed"
+            signal[tls] = (traci.trafficlight.getPhase(tls), traci.trafficlight.getRedYellowGreenState(tls), plan)
 
         # ClickHouse DateTime64(3, 'UTC') reads this form with its default input format.
         timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
@@ -230,14 +239,14 @@ def iter_windows(traci, lane_rows, detectors, sections, section_membership, dura
             count = traci.lane.getLastStepVehicleNumber(lane_id)
             vehicle_count = len(observed_vehicles[lane_id])
             section_lanes, path_lengths = sections[lane_id]
-            phase, state = signal[approach["tls_id"]]
+            phase, state, plan = signal[approach["tls_id"]]
             record = {
                 # Fields of traffic.measurements (configs/clickhouse/init/001-schema.sql).
                 "timestamp": timestamp,  # Wall-clock UTC when the window was written.
                 "run_id": run_id,
                 "dataset": dataset,
                 "scenario": scenario,
-                "strategy": "fixed",
+                "strategy": strategy,
                 "simulation_step": second,  # Simulation second at the end of the window.
                 "intersection_id": approach["junction_id"],
                 "phase_id": str(phase),
@@ -261,6 +270,7 @@ def iter_windows(traci, lane_rows, detectors, sections, section_membership, dura
                 "occupancy_pct": 100 * traci.lane.getLastStepOccupancy(lane_id),
                 "stop_count": stops[lane_id],
                 "signal_state": "".join(state[index] for index in indices),
+                "signal_plan": plan,  # Plan the light ran at window end: "fixed" or a decision plan_id.
             }
             records.append(record)
         passages.clear()
@@ -278,9 +288,9 @@ def measure(traci, stream, lane_rows, detectors, sections, section_membership, d
         stream.flush()
 
 
-def make_run_id(scenario):
+def make_run_id(scenario, strategy="fixed"):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    return f"{scenario.split('_', 1)[0]}_fixed_{stamp}_{uuid.uuid4().hex[:8]}"
+    return f"{scenario.split('_', 1)[0]}_{strategy}_{stamp}_{uuid.uuid4().hex[:8]}"
 
 
 @contextmanager

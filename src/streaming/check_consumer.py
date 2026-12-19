@@ -20,7 +20,7 @@ from topics import DEFAULT_BOOTSTRAP, MEASUREMENTS_TOPIC
 
 REQUIRED = ("timestamp", "run_id", "dataset", "scenario", "strategy", "simulation_step",
             "intersection_id", "phase_id", "vehicle_count", "queue_length", "waiting_time",
-            "mean_speed", "lane_id", "produced_at")
+            "mean_speed", "lane_id", "produced_at", "signal_plan")
 
 
 def epoch_ms(clickhouse_time):
