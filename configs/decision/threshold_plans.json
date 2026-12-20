@@ -1,5 +1,5 @@
 {
-  "_aciklama": "Eşik tabanlı karar işinin ayarları ve kavşak başına sinyal planları. Gerekçeler: src/decision/README.md.",
+  "_aciklama": "Eşik tabanlı karar işinin ayarları ve kavşak başına sinyal planları..",
   "controller": "threshold_v1",
   "window_s": 10,
   "smoothing_windows": 9,

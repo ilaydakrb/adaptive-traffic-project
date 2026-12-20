@@ -9,7 +9,7 @@ the Kafka/Spark path (about 20 s at --speed 5). It runs as fast as SUMO (~1 min 
     python src/control/simulate_closed_loop.py --strategy fixed      # baseline
 
 Prints the trip summary per scenario and the mean halted vehicles per intersection; the final
-check of a setting is a real run through Kafka and Spark (src/control/README.md).
+check of a setting is a real run through Kafka and Spark.
 """
 
 import argparse

@@ -7,7 +7,7 @@ throughput and speed a positive one.
 
     python src/analytics/compare_runs.py                         # latest birlesik fixed and adaptive
     python src/analytics/compare_runs.py --fixed RUN_ID --adaptive RUN_ID
-    python src/analytics/compare_runs.py --markdown docs/results/karsilastirma.md
+    python src/analytics/compare_runs.py --markdown sonuc.md                  # table also to a file
     python src/analytics/compare_runs.py --load data/output/X_summary.json   # into ClickHouse
 
 The Grafana dashboard reads the same figures from ClickHouse traffic.run_summary.
