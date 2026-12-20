@@ -6,7 +6,7 @@ Kafka üreticisi ve Spark Structured Streaming tüketicisi burada geliştirilece
 Önce servisleri başlat (`docker compose up -d --wait`). Kafka'ya ana makineden `127.0.0.1:9092` ile bağlan; Windows'ta `localhost` önce `::1` adresine çözülebiliyor ve compose bu adresi açmıyor.
 
 ```powershell
-python src/streaming/topics.py                                  # traffic.measurements, traffic.decisions (3 bölüm)
+python src/streaming/topics.py                                  # isteğe bağlı: konular compose'taki topics servisiyle ve üreticiyle de kurulur
 python src/streaming/kafka_producer.py --duration 600 --speed 20
 python src/streaming/check_consumer.py --run-id <run_id>        # mesaj sayısı, senaryolar, eksik alanlar
 ```

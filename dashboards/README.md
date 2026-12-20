@@ -29,6 +29,7 @@ python src/streaming/kafka_producer.py --strategy adaptive --duration 3600 --spe
 | Senaryo ve seçili planlar | Adaptif koşuda senaryo bandı ve J1/J2/J3'ün zaman içindeki planları (yeşil düşük, sarı orta, kırmızı yüksek, gri sabit) |
 | Kuyruk ve bekleme | Solda sabit program (90 s, eşit yeşil), sağda adaptif kontrol; kavşak başına kuyruk (duran araç) ve araç başına bekleme, 1 dakikalık ortalamalar |
 | Karşılaştırma | İki koşunun toplam kuyruğu üst üste ve senaryo bazında ortalamalar tablosu (negatif değişim = adaptif daha iyi) |
+| Yolculuk ölçüleri | Koşular bitince dolar: senaryo başına bekleme, kuyruk, seyahat süresi, zaman kaybı, throughput, hız, durma ve CO₂; sabit, adaptif, değişim % ve sonuç (yeşil: adaptif daha iyi). Kaynak `traffic.run_summary` (`src/analytics/run_metrics.py`) |
 | Kararlar | Spark'ın karar göstergesi ve plan değişikliklerinin listesi (zaman, kavşak, eski → yeni seviye, yeşil süreler, gerekçe, gecikme) |
 | Akış performansı | Uçtan uca gecikme ve kayıt/sn, simülasyon zamanına göre |
 
@@ -40,7 +41,7 @@ python src/streaming/kafka_producer.py --strategy adaptive --duration 3600 --spe
 - **Uçtan uca gecikme**: `ingested_at - produced_at`; kaydın SUMO tarafında Kafka'ya verildiği an ile ClickHouse'a yazıldığı an arası (Kafka → Spark → ClickHouse). `ingested_at` sütununu ClickHouse kendisi doldurur.
 - **Karar gecikmesi**: `traffic.decisions.latency_ms`; son ölçümün üreticiden çıkışı ile kararın verilmesi arası.
 
-Var olan bir ClickHouse biriminde `ingested_at` sütunu yoksa: `docker compose exec -T clickhouse sh < configs/clickhouse/migrations/002-produced-at-and-decisions.sh`.
+Var olan bir ClickHouse biriminde `ingested_at` sütunu veya `traffic.run_summary` tablosu yoksa ana README'deki "Kurulum" bölümünün 4. adımındaki iki güncelleme komutunu çalıştır.
 
 ## Panoyu değiştirmek
 
