@@ -3,7 +3,7 @@
   "controller": "threshold_v1",
   "window_s": 10,
   "smoothing_windows": 9,
-  "consecutive_windows": 6,
+  "consecutive_windows": 9,
   "min_control_interval_s": 120,
   "initial_level": "orta",
   "levels": ["dusuk", "orta", "yuksek"],
@@ -19,7 +19,7 @@
       "yellow_s": 6,
       "thresholds": {
         "orta": {"up": 3.0, "down": 2.2},
-        "yuksek": {"up": 5.5, "down": 4.5}
+        "yuksek": {"up": 5.0, "down": 4.0}
       },
       "plans": {
         "dusuk": {"0": 16, "2": 10, "4": 10},
@@ -35,7 +35,7 @@
       "green_phases": {"0": ["J2_E", "J2_W"], "2": ["J2_S"]},
       "yellow_s": 6,
       "thresholds": {
-        "orta": {"up": 1.1, "down": 0.7},
+        "orta": {"up": 1.4, "down": 0.8},
         "yuksek": {"up": 2.0, "down": 1.5}
       },
       "plans": {

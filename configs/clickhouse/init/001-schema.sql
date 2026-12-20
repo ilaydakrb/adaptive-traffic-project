@@ -101,3 +101,33 @@ CREATE TABLE IF NOT EXISTS traffic.decision_state
 )
 ENGINE = MergeTree
 ORDER BY (run_id, intersection_label, simulation_step);
+
+-- Comparison figures of one run per scenario (src/analytics/run_metrics.py), loaded when a
+-- kafka_producer.py run ends or by src/analytics/compare_runs.py --load. Trip figures come from
+-- SUMO's tripinfo output (vehicles grouped by departure scenario); throughput counts arrivals in
+-- the scenario's time span; mean_queue_veh is the mean of Σ queue_length per 10 s window.
+-- Loading a run again replaces its rows (ReplacingMergeTree; query with FINAL).
+CREATE TABLE IF NOT EXISTS traffic.run_summary
+(
+    run_id String,
+    strategy LowCardinality(String),
+    dataset LowCardinality(String),
+    scenario LowCardinality(String),
+    begin_s UInt32,
+    end_s UInt32,
+    finished_trips UInt32,
+    arrived_vehicles UInt32,
+    throughput_veh_h Float64,
+    mean_travel_time_s Float64,
+    mean_waiting_time_s Float64,
+    mean_time_loss_s Float64,
+    mean_stops Float64,
+    mean_speed_m_s Float64,
+    mean_queue_veh Nullable(Float64),
+    mean_co2_g Nullable(Float64),
+    total_co2_kg Nullable(Float64),
+    plan_changes UInt32,
+    loaded_at DateTime64(3, 'UTC') DEFAULT now64(3)
+)
+ENGINE = ReplacingMergeTree(loaded_at)
+ORDER BY (run_id, scenario);

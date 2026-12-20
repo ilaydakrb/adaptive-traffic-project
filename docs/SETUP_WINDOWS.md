@@ -26,12 +26,11 @@ Bunlar uyumluluk denemesinde birlikte kullanılan etiketlerdir. Teknik uyumsuzlu
 
 ## Çalıştırma
 PowerShell'i depo kökünde aç:
-    docker compose config
-    docker compose up -d
+    pip install -r requirements.txt
+    docker compose up -d --build --wait
     docker compose ps
 
-Grafana: http://localhost:3000
+Bu tek komut Kafka'yı, konuları, ClickHouse'u, Spark karar işini ve Grafana'yı başlatır. Grafana: http://127.0.0.1:3000
+SUMO koşuları ve sonuçların üretimi: depo kökündeki README.md ("Koşuları çalıştırma").
 Kapatma: docker compose down
-Bu komut verileri tutar. docker compose down -v kalıcı Kafka/ClickHouse/Grafana verilerini siler.
-
-SUMO komutları ve deney betikleri uygulama kodları hazırlandıkça bu belgeye eklenecektir.
+Bu komut verileri tutar. docker compose down -v kalıcı ClickHouse/Grafana verilerini siler.

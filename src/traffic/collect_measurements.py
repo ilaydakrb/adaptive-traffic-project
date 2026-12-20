@@ -332,6 +332,8 @@ def simulation(scenario, duration, gui, scratch, gui_delay_ms=100):
         "--additional-files", ",".join(map(str, [*additions, probe])),
         "--tripinfo-output", str(scratch / "trips.xml"),
         "--statistic-output", str(scratch / "stats.xml"),
+        # CO2 per trip in the tripinfo output (src/analytics/run_metrics.py); no effect on driving.
+        "--device.emissions.probability", "1",
         "--verbose", "false",
     ]
     if gui:

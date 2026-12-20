@@ -13,16 +13,16 @@ intersection_id.
 With --strategy adaptive the run also reads its own plan decisions from traffic.decisions
 (written by src/decision/threshold_decision_job.py, which must be running) and applies them
 through src/control/plan_controller.py. --strategy fixed ignores decisions. Both write a trip
-summary per scenario to data/output/<run_id>_summary.json for the fixed/adaptive comparison.
+summary per scenario to data/output/<run_id>_summary.json for the fixed/adaptive comparison
+(src/analytics/run_metrics.py) and load it into ClickHouse traffic.run_summary for Grafana
+(skip with --no-clickhouse-summary; src/analytics/compare_runs.py can load it later).
 """
 
 import argparse
 import json
-import statistics
 import sys
 import tempfile
 import time
-import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,7 +32,9 @@ from topics import DECISIONS_TOPIC, DEFAULT_BOOTSTRAP, MEASUREMENTS_TOPIC, ensur
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "traffic"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "control"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analytics"))
 import collect_measurements as cm  # noqa: E402
+import run_metrics  # noqa: E402
 from plan_controller import DecisionListener, PlanController  # noqa: E402
 
 
@@ -93,31 +95,6 @@ def publish(producer, topic, windows, speed, log=print, after_window=None):
     return sent, time.monotonic() - started
 
 
-def trip_summary(tripinfo_path, dataset, duration):
-    """Mean trip figures per scenario of the departure time, from SUMO's tripinfo output."""
-    scenario_of = cm.scenario_labeller(dataset)
-    groups = {}
-    for trip in ET.parse(tripinfo_path).getroot().iter("tripinfo"):
-        depart = float(trip.get("depart"))
-        if depart >= duration:
-            continue
-        groups.setdefault(scenario_of(int(depart)), []).append(trip)
-    summary = {}
-    for scenario, trips in groups.items():
-        def mean(field):
-            return round(statistics.mean(float(t.get(field)) for t in trips), 2)
-        summary[scenario] = {
-            "finished_trips": len(trips),
-            "mean_travel_time_s": mean("duration"),
-            "mean_waiting_time_s": mean("waitingTime"),
-            "mean_time_loss_s": mean("timeLoss"),
-            "mean_stops": mean("waitingCount"),
-            "mean_speed_m_s": round(statistics.mean(float(t.get("routeLength")) / max(float(t.get("duration")), 1)
-                                                    for t in trips), 2),
-        }
-    return summary
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--scenario", choices=cm.SCENARIOS, default="birlesik_3600")
@@ -130,6 +107,8 @@ def main():
     parser.add_argument("--strategy", choices=("fixed", "adaptive"), default="fixed",
                         help="adaptive applies plans from --decisions-topic; fixed ignores them")
     parser.add_argument("--decisions-topic", default=DECISIONS_TOPIC)
+    parser.add_argument("--no-clickhouse-summary", action="store_true",
+                        help="Do not load the run summary into ClickHouse traffic.run_summary")
     args = parser.parse_args()
     cm.check_duration(parser, args.duration)
     if args.speed < 0:
@@ -158,8 +137,15 @@ def main():
                         for decision in listener.poll():
                             controller.submit(decision, second)
 
-                windows = cm.iter_windows(traci, *network, args.duration, run_id, args.scenario,
-                                          strategy=args.strategy, controller=controller)
+                queues = run_metrics.QueueMeter()
+
+                def metered(windows):
+                    for second, records in windows:
+                        queues.observe(records)
+                        yield second, records
+
+                windows = metered(cm.iter_windows(traci, *network, args.duration, run_id, args.scenario,
+                                                  strategy=args.strategy, controller=controller))
                 sent, elapsed = publish(producer, args.topic, windows, args.speed, log=log,
                                         after_window=read_decisions)
             # The scenario's output-prefix (e.g. "fixed_") is prepended to the tripinfo file name.
@@ -170,7 +156,10 @@ def main():
                     {"second": s, "tls_id": t, "plan_id": p, "decision_step": d}
                     for s, t, p, d in controller.applied],
                 "phase_length_checks": controller.phase_checks,
-                "trips_by_departure_scenario": trip_summary(next(Path(tmp).glob("*trips.xml")), args.scenario, args.duration),
+                "trips_by_departure_scenario": run_metrics.trip_metrics(
+                    next(Path(tmp).glob("*trips.xml")), args.scenario, args.duration,
+                    cm.scenario_labeller(args.scenario), queues.means()),
+                "unfinished_at_end": run_metrics.unfinished_vehicles(next(Path(tmp).glob("*stats.xml"), None)),
             }
             summary_path = output / f"{run_id}_summary.json"
             summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -184,6 +173,14 @@ def main():
             listener.close()
     print(f"Bitti: {sent} mesaj {elapsed:.1f} s'de gönderildi (run_id={run_id}).")
     print(f"Özet: {summary_path}")
+    if not args.no_clickhouse_summary:
+        import compare_runs
+        try:
+            compare_runs.load_into_clickhouse([summary_path])
+            print("Özet ClickHouse traffic.run_summary tablosuna yazıldı (Grafana karşılaştırma tablosu).")
+        except Exception as error:  # the run itself succeeded; the summary can be loaded later
+            print(f"Uyarı: özet ClickHouse'a yazılamadı ({error}). Sonra: "
+                  f"python src/analytics/compare_runs.py --load {summary_path}")
 
 
 if __name__ == "__main__":

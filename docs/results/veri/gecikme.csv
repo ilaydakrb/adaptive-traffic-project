@@ -1,0 +1,3 @@
+"strategy","records","mean_ms","p50_ms","p95_ms","max_ms"
+"fixed",6120,423,411,421,2505
+"adaptive",6120,1627,1620,1629,3695

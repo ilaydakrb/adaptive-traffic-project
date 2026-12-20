@@ -1278,6 +1278,141 @@
       }
     },
     {
+      "type": "table",
+      "title": "Yolculuk ölçüleri: sabit ve adaptif (koşu sonunda, SUMO tripinfo)",
+      "description": "Koşu bitince üretici (kafka_producer.py) her senaryo için özetini traffic.run_summary tablosuna yazar; adaptif koşu sürerken bu tablo boş kalır. Araçlar kalkış zamanının senaryosuna göre gruplanır. Throughput: senaryo süresinde hedefine varan araç/saat. Kuyruk: 10 s pencerelerde üç kavşakta duran araç toplamının ortalaması. CO₂: SUMO emisyon cihazı (varsayılan binek araç sınıfı). Değişim % = (adaptif − sabit) / sabit; bekleme, kuyruk, süre, durma ve CO₂ için negatif, throughput ve hız için pozitif değişim iyidir. Sonuç: ✓ adaptif daha iyi, ✗ daha kötü, ≈ fark %1'den az.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "traffic-clickhouse"
+      },
+      "id": 22,
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 18
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center"
+          },
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Değişim %"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sonuç"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "✓ iyi": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "✗ kötü": {
+                        "color": "red",
+                        "index": 1
+                      },
+                      "≈ aynı": {
+                        "color": "text",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Senaryo"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ölçü"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Birim"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "traffic-clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT multiIf(scenario = 'normal', '1. Normal', scenario = 'yogun', '2. Yoğun', '3. Bozulma') AS Senaryo,\n       m.2 AS `Ölçü`, m.3 AS Birim, round(m.5, 2) AS Sabit, round(m.6, 2) AS Adaptif,\n       round(100 * (m.6 - m.5) / nullIf(m.5, 0), 1) AS `Değişim %`,\n       multiIf(isNaN(m.5) OR isNaN(m.6), '-', abs(m.6 - m.5) < 0.01 * abs(m.5), '≈ aynı',\n               (m.6 < m.5) = (m.4 = 1), '✓ iyi', '✗ kötü') AS `Sonuç`\nFROM (\n    SELECT scenario,\n           toFloat64(ifNull(anyIf(mean_waiting_time_s, run_id = '${fixed_run}'), nan)) AS f_mean_waiting_time_s, toFloat64(ifNull(anyIf(mean_waiting_time_s, run_id = '${adaptive_run}'), nan)) AS a_mean_waiting_time_s,\n           toFloat64(ifNull(anyIf(mean_queue_veh, run_id = '${fixed_run}'), nan)) AS f_mean_queue_veh, toFloat64(ifNull(anyIf(mean_queue_veh, run_id = '${adaptive_run}'), nan)) AS a_mean_queue_veh,\n           toFloat64(ifNull(anyIf(mean_travel_time_s, run_id = '${fixed_run}'), nan)) AS f_mean_travel_time_s, toFloat64(ifNull(anyIf(mean_travel_time_s, run_id = '${adaptive_run}'), nan)) AS a_mean_travel_time_s,\n           toFloat64(ifNull(anyIf(mean_time_loss_s, run_id = '${fixed_run}'), nan)) AS f_mean_time_loss_s, toFloat64(ifNull(anyIf(mean_time_loss_s, run_id = '${adaptive_run}'), nan)) AS a_mean_time_loss_s,\n           toFloat64(ifNull(anyIf(throughput_veh_h, run_id = '${fixed_run}'), nan)) AS f_throughput_veh_h, toFloat64(ifNull(anyIf(throughput_veh_h, run_id = '${adaptive_run}'), nan)) AS a_throughput_veh_h,\n           toFloat64(ifNull(anyIf(mean_speed_m_s, run_id = '${fixed_run}'), nan)) AS f_mean_speed_m_s, toFloat64(ifNull(anyIf(mean_speed_m_s, run_id = '${adaptive_run}'), nan)) AS a_mean_speed_m_s,\n           toFloat64(ifNull(anyIf(mean_stops, run_id = '${fixed_run}'), nan)) AS f_mean_stops, toFloat64(ifNull(anyIf(mean_stops, run_id = '${adaptive_run}'), nan)) AS a_mean_stops,\n           toFloat64(ifNull(anyIf(mean_co2_g, run_id = '${fixed_run}'), nan)) AS f_mean_co2_g, toFloat64(ifNull(anyIf(mean_co2_g, run_id = '${adaptive_run}'), nan)) AS a_mean_co2_g,\n           toFloat64(ifNull(anyIf(total_co2_kg, run_id = '${fixed_run}'), nan)) AS f_total_co2_kg, toFloat64(ifNull(anyIf(total_co2_kg, run_id = '${adaptive_run}'), nan)) AS a_total_co2_kg\n    FROM traffic.run_summary FINAL\n    WHERE run_id IN ('${fixed_run}', '${adaptive_run}')\n    GROUP BY scenario\n)\nARRAY JOIN [tuple(1, 'Bekleme', 's/araç', toUInt8(1), f_mean_waiting_time_s, a_mean_waiting_time_s),\n                  tuple(2, 'Kuyruk', 'araç', toUInt8(1), f_mean_queue_veh, a_mean_queue_veh),\n                  tuple(3, 'Seyahat süresi', 's/araç', toUInt8(1), f_mean_travel_time_s, a_mean_travel_time_s),\n                  tuple(4, 'Zaman kaybı', 's/araç', toUInt8(1), f_mean_time_loss_s, a_mean_time_loss_s),\n                  tuple(5, 'Throughput', 'araç/saat', toUInt8(0), f_throughput_veh_h, a_throughput_veh_h),\n                  tuple(6, 'Ortalama hız', 'm/s', toUInt8(0), f_mean_speed_m_s, a_mean_speed_m_s),\n                  tuple(7, 'Durma', 'kez/araç', toUInt8(1), f_mean_stops, a_mean_stops),\n                  tuple(8, 'CO₂', 'g/araç', toUInt8(1), f_mean_co2_g, a_mean_co2_g),\n                  tuple(9, 'Toplam CO₂', 'kg', toUInt8(1), f_total_co2_kg, a_total_co2_kg)] AS m\nORDER BY Senaryo, m.1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Kararlar (Spark eşik kontrolü, adaptif koşu)",
       "collapsed": false,
@@ -1285,7 +1420,7 @@
       "id": 16,
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 56,
         "w": 24,
         "h": 1
       }
@@ -1391,7 +1526,7 @@
       "id": 17,
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 57,
         "w": 10,
         "h": 9
       }
@@ -1586,7 +1721,7 @@
       "id": 18,
       "gridPos": {
         "x": 10,
-        "y": 39,
+        "y": 57,
         "w": 14,
         "h": 9
       }
@@ -1599,7 +1734,7 @@
       "id": 19,
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 66,
         "w": 24,
         "h": 1
       }
@@ -1705,7 +1840,7 @@
       "id": 20,
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 67,
         "w": 12,
         "h": 8
       }
@@ -1796,7 +1931,7 @@
       "id": 21,
       "gridPos": {
         "x": 12,
-        "y": 49,
+        "y": 67,
         "w": 12,
         "h": 8
       }

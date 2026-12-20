@@ -30,14 +30,32 @@ services:
       timeout: 5s
       retries: 12
 
-  spark:
-    # apache/spark:4.3.0-python3 + Kafka connector jars (docker/spark/Dockerfile).
-    build: ./docker/spark
-    image: adaptive-traffic/spark:4.3.0-kafka
-    command: ["bash", "-lc", "sleep infinity"]
+  # One-shot: creates the two topics (3 partitions, 7-day retention) before anything uses them.
+  topics:
+    image: apache/kafka:4.4.0
     depends_on:
       kafka:
         condition: service_healthy
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        for topic in traffic.measurements traffic.decisions; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server broker:19092 --create --if-not-exists \
+            --topic "$$topic" --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        done
+    restart: "no"
+
+  spark:
+    # apache/spark:4.3.0-python3 + Kafka connector jars (docker/spark/Dockerfile).
+    # Starts the threshold decision job (src/decision); logs: docker compose logs -f spark
+    build: ./docker/spark
+    image: adaptive-traffic/spark:4.3.0-kafka
+    command: ["/opt/spark/bin/spark-submit", "--master", "local[2]",
+              "/opt/project/src/decision/threshold_decision_job.py", "--trigger-seconds", "1"]
+    restart: unless-stopped
+    depends_on:
+      topics:
+        condition: service_completed_successfully
       clickhouse:
         condition: service_healthy
     environment:
@@ -91,7 +109,7 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/trafik-demo.json
-      GF_PLUGINS_PREINSTALL: grafana-clickhouse-datasource
+      GF_PLUGINS_PREINSTALL: grafana-clickhouse-datasource@4.26.0
       CLICKHOUSE_PASSWORD: $CLICKHOUSE_PASSWORD
     volumes:
       - grafana_data:/var/lib/grafana

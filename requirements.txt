@@ -1,0 +1,3 @@
+# Windows (ana makine) tarafındaki Python paketleri: Kafka üreticisi ve karar dinleyicisi.
+# TraCI, SUMO kurulumundan gelir (SUMO_HOME\tools); pip ile kurulmaz.
+kafka-python-ng==2.2.3

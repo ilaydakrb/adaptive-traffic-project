@@ -16,14 +16,14 @@ import argparse
 import json
 import sys
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1]
-for folder in ("traffic", "decision", "streaming", "control"):
+for folder in ("traffic", "decision", "control", "analytics"):
     sys.path.insert(0, str(SRC / folder))
 import collect_measurements as cm  # noqa: E402
-from kafka_producer import trip_summary  # noqa: E402
+import run_metrics  # noqa: E402
 from plan_controller import PlanController  # noqa: E402
 from threshold_logic import DEFAULT_CONFIG, DecisionEngine, load_config  # noqa: E402
 
@@ -35,6 +35,8 @@ def run(config, strategy, duration=3600, delay=20, scenario="birlesik_3600"):
     halted = defaultdict(lambda: defaultdict(float))
     windows_per_scenario = defaultdict(int)
     queued = []
+    queues = run_metrics.QueueMeter()
+    level_windows = defaultdict(Counter)  # intersection -> windows spent on each plan
     output = cm.ROOT / "data" / "output"
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="sumo-loop-", dir=output) as tmp:
@@ -44,6 +46,9 @@ def run(config, strategy, duration=3600, delay=20, scenario="birlesik_3600"):
             for second, records in cm.iter_windows(traci, *network, duration, run_id, scenario,
                                                    strategy=strategy, controller=controller):
                 windows_per_scenario[records[0]["scenario"]] += 1
+                queues.observe(records)
+                for tls in tls_ids:
+                    level_windows[labels[tls]][controller.plan_of(tls)] += 1
                 for record in records:
                     label = labels[record["intersection_id"]]
                     halted[record["scenario"]][label] += record["window_halted_vehicle_seconds"] / cm.WINDOW_S
@@ -52,11 +57,14 @@ def run(config, strategy, duration=3600, delay=20, scenario="birlesik_3600"):
                 for due, decision in [item for item in queued if item[0] <= second]:
                     controller.submit(decision, second)
                 queued = [item for item in queued if item[0] > second]
-        trips = trip_summary(next(Path(tmp).glob("*trips.xml")), scenario, duration)
+        trips = run_metrics.trip_metrics(next(Path(tmp).glob("*trips.xml")), scenario, duration,
+                                         cm.scenario_labeller(scenario), queues.means())
     mean_halted = {s: {j: round(v / windows_per_scenario[s], 2) for j, v in sorted(by.items())}
                    for s, by in halted.items()}
     return {"strategy": strategy, "trips": trips, "mean_halted": mean_halted,
-            "plan_changes": len(controller.applied), "phase_checks": controller.phase_checks["checked"],
+            "plan_changes": len(controller.applied),
+            "plan_changes_by_tls": dict(Counter(labels[t] for _, t, _, _ in controller.applied)),
+            "plan_windows": {j: dict(c) for j, c in sorted(level_windows.items())}, "phase_checks": controller.phase_checks["checked"],
             "phase_mismatches": len(controller.phase_checks["mismatches"])}
 
 

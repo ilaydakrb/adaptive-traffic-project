@@ -1,0 +1,7 @@
+"run_id","strategy","scenario","begin_s","end_s","finished_trips","arrived_vehicles","throughput_veh_h","mean_travel_time_s","mean_waiting_time_s","mean_time_loss_s","mean_stops","mean_speed_m_s","mean_queue_veh","mean_co2_g","total_co2_kg","plan_changes"
+"birlesik_fixed_20261219T102014Z_54b21172","fixed","normal",0,1200,200,184,552,96.92,20.16,38.08,0.88,12.24,3.44,301.81,60.36,0
+"birlesik_fixed_20261219T102014Z_54b21172","fixed","yogun",1200,2400,332,323,969,101.75,32.21,51.74,1.33,12.3,8.84,342.44,113.69,0
+"birlesik_fixed_20261219T102014Z_54b21172","fixed","bozulma",2400,3600,302,327,981,103.28,33.11,52.75,1.27,12.22,10.29,348.46,105.24,0
+"birlesik_adaptive_20261219T102014Z_7b4fe66f","adaptive","normal",0,1200,200,185,555,93.75,16.23,34.97,1.05,12.29,2.56,300.42,60.08,7
+"birlesik_adaptive_20261219T102014Z_7b4fe66f","adaptive","yogun",1200,2400,333,321,963,92.8,21.31,42.82,1.41,12.63,5.46,334.85,111.51,7
+"birlesik_adaptive_20261219T102014Z_7b4fe66f","adaptive","bozulma",2400,3600,307,334,1002,91.36,20.79,41.08,1.29,13.08,5.59,334.07,102.56,7
