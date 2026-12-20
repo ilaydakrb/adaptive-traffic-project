@@ -91,7 +91,6 @@ Koşular: sabit `birlesik_fixed_20261219T102014Z_54b21172`, adaptif `birlesik_ad
 
 - **Durma sayısı arttı**, en çok normal trafikte (%19,3); kısa döngünün bedeli budur.
 - **Kazancın önemli bölümü kısa döngü ve talebe göre yeşil dağılımından geliyor:** seviye değiştirmeden hep "orta" planda kalmak da benzer bekleme veriyor; seviye değişikliği yoğun ve bozulma bölümlerine yaklaşık %7–9 ek kazanç katıyor.
-- **Ağ doygun değil:** throughput iki yöntemde aynı; uzun döngü kuyruğu boşaltmıyor, bu yüzden yüksek plan yalnızca J1'de kısa süre seçildi.
 - **Tek tohum ve sentetik talep:** bekleme farkı tohuma göre ±2–3 s oynuyor; yön değişmiyor ama %1–3'lük farklar anlamlı sayılmamalı. Eşikler aynı veri setinde ayarlandı.
 
 ## 9. Gereksinimler
