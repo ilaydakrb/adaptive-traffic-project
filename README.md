@@ -84,7 +84,7 @@ Gerçek trafik sayımı olmadığı için talep **sentetiktir**; araç sayılar�
 | Zaman aralığı | Senaryo | Talep | Kalkan araç | Koşul |
 |---|---|---|---:|---|
 | 0–20 dk | Normal | 600 araç/saat | 200 | Olağan trafik |
-| 20–40 dk | Yoğun | 1000 araç/saat | 333 | Zamana dengeli dağıtılmış talep; aşırı yığılan alt koldaki rotalar ana kollara kaydırılmış |
+| 20–40 dk | Yoğun | 1000 araç/saat | 333 | Yüksek talep; ana kol ağırlıklı rota dağılımı |
 | 40–60 dk | Bozulma | 1000 araç/saat | 333 | Yoğun talep + `1037344617#2` kenarında iki şerit kapalı, bir şerit açık |
 
 ### Ölçümlerin Toplanması
